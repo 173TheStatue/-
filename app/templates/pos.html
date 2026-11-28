@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% block title %}现场开单 POS - Foxcore Retail{% endblock %}
+{% block page_title %}现场极速开单收银 (POS){% endblock %}
+
+{% block header_actions %}
+  <a href="/ledger" class="btn btn-outline">查验本班次销售流水</a>
+{% endblock %}
+
+{% block content %}
+<div class="pos-box">
+  <div style="border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 22px;">
+    <h3 style="font-size: 1.18rem; color: #333333; font-weight:700;">现场快闪收银开单</h3>
+    <p style="font-size: 0.82rem; color: #666666; margin-top: 4px;">
+      销售顾问在收银前输入拟定售价，系统将自动校验最低允许售价
+    </p>
+  </div>
+
+  <form id="posForm" onsubmit="submitSale(event)">
+    <!-- 步骤 1: 选择归属班次 -->
+    <div class="form-group">
+      <label style="font-size: 0.9rem;">1. 选择当前执勤班次 *</label>
+      <select class="form-control" id="pos_shift" required onchange="onShiftChange(this)">
+        <option value="">-- 请选择当前执勤班次 --</option>
+        {% for sh in shifts %}
+        <option value="{{ sh.shift_id }}" data-rep="{{ sh.salesperson_name }}" data-comm="{{ sh.commission_rate }}">
+          [#{{ sh.shift_id }}] {{ sh.shift_date }} | {{ sh.event_name }} ({{ sh.booth_location }}) - {{ sh.salesperson_name }} [{{ sh.status }}]
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- 步骤 2: 选择成交商品 -->
+    <div class="form-group">
+      <label style="font-size: 0.9rem;">2. 选择售出商品 *</label>
+      <select class="form-control" id="pos_prod" required onchange="onProductChange()">
+        <option value="">-- 请选择售出商品 --</option>
+        {% for p in products %}
+        <option value="{{ p.product_id }}" data-cost="{{ p.wholesale_cost }}" data-min="{{ p.min_selling_price }}" data-name="{{ p.name }}">
+          {{ p.name }} (最低限价: ${{ "%.2f"|format(p.min_selling_price) }})
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- 商品限价底线展示条 -->
+    <div id="prodInfoBanner" style="display:none; background:#f5f8fa; border:1px solid #d9edf7; padding:10px 14px; border-radius:4px; margin-bottom:16px; font-size:0.85rem;">
+      <span style="color:#666666;">批发成本:</span> <strong id="showCost">$0.00</strong> &nbsp;|&nbsp; 
+      <span style="color:#a94442;">最低限价标准:</span> <strong id="showMinPrice" style="color:#a94442; font-size:1rem;">$0.00</strong>
+    </div>
+
+    <!-- 步骤 3: 件数与成交价格 -->
+    <div class="form-grid">
+      <div class="form-group">
+        <label style="font-size: 0.9rem;">3. 售出件数 *</label>
+        <input type="number" min="1" max="999" class="form-control" id="pos_qty" value="1" required oninput="calculateSubtotal()">
+      </div>
+      <div class="form-group">
+        <label style="font-size: 0.9rem;">4. 现场成交单价 ($) *</label>
+        <input type="number" step="0.01" class="form-control" id="pos_price" required placeholder="输入与顾客议定的最终单价" oninput="onPriceInput()" style="font-size: 1.1rem; font-weight:700;">
+      </div>
+    </div>
+
+    <!-- 事前限价实时反馈看板 -->
+    <div id="priceGuardAlert" class="price-guard-box"></div>
+
+    <!-- 交易金额小计 (标准 Bootstrap 3 信息框) -->
+    <div style="background: #f5f8fa; border: 1px solid #d9edf7; border-radius: 4px; padding: 14px 18px; margin-bottom: 20px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div style="font-size:0.82rem; color:#555555; font-weight:600;">应收顾客款项总额:</div>
+          <div style="font-size:1.8rem; font-weight:700; color:#333333; letter-spacing:-0.5px;" id="displaySubtotal">$0.00</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:0.82rem; color:#555555; font-weight:600;">本单预估提成收益:</div>
+          <div style="font-size:1.25rem; font-weight:700; color:#3c763d;" id="displayCommission">+$0.00</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 步骤 4: 确认出单提交 -->
+    <button type="submit" class="btn btn-primary" id="confirmSaleBtn" style="width: 100%; justify-content: center; padding: 12px; font-size: 1.02rem; font-weight: 700; border-radius: 4px;">
+      确认收款并出单
+    </button>
+  </form>
+
+  <!-- 电子出单小票回执 (成功后弹出显示) -->
+  <div id="receiptBox" style="display:none; margin-top:24px; padding:18px; border:2px dashed #5cb85c; border-radius: 4px; background:#f0fdf4;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h4 style="color:#5cb85c; font-size:1rem; font-weight:700;">交易成功！电子出单凭单</h4>
+      <span id="receiptId" style="font-weight:700; color:#333333;"></span>
+    </div>
+    <div style="font-size:0.85rem; line-height:1.6; color:#444444;">
+      <div><strong>商品品名:</strong> <span id="rProdName"></span></div>
+      <div><strong>数量与单价:</strong> <span id="rQtyPrice"></span></div>
+      <div><strong>成交小计:</strong> <strong id="rSubtotal" style="color:#337ab7; font-size:1rem;"></strong></div>
+      <div><strong>成交时间:</strong> <span id="rTime"></span></div>
+      <div><strong>归属班次:</strong> <span id="rShiftInfo"></span></div>
+    </div>
+    <div style="margin-top:12px; display:flex; gap:10px;">
+      <button class="btn btn-sm btn-outline" onclick="resetForm()">继续录入下一笔</button>
+      <a href="/ledger" class="btn btn-sm btn-success" id="viewLedgerLink">查看班次完整流水</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentRepComm = 0.10;
+
+function onShiftChange(sel) {
+  const opt = sel.options[sel.selectedIndex];
+  if (opt && opt.value) {
+    currentRepComm = parseFloat(opt.getAttribute('data-comm')) || 0.10;
+  }
+  calculateSubtotal();
+}
+
+function onProductChange() {
+  const pSel = document.getElementById('pos_prod');
+  const opt = pSel.options[pSel.selectedIndex];
+  const banner = document.getElementById('prodInfoBanner');
+  const priceInput = document.getElementById('pos_price');
+
+  if (opt && opt.value) {
+    const cost = parseFloat(opt.getAttribute('data-cost'));
+    const minPrice = parseFloat(opt.getAttribute('data-min'));
+    document.getElementById('showCost').innerText = formatMoney(cost);
+    document.getElementById('showMinPrice').innerText = formatMoney(minPrice);
+    banner.style.display = 'block';
+
+    if (!priceInput.value) {
+      priceInput.value = minPrice.toFixed(2);
+    }
+  } else {
+    banner.style.display = 'none';
+  }
+  onPriceInput();
+}
+
+function onPriceInput() {
+  const pSel = document.getElementById('pos_prod');
+  const opt = pSel.options[pSel.selectedIndex];
+  const priceInput = document.getElementById('pos_price');
+  const proposed = parseFloat(priceInput.value);
+  const alertBox = document.getElementById('priceGuardAlert');
+  const submitBtn = document.getElementById('confirmSaleBtn');
+
+  if (!opt || !opt.value || isNaN(proposed)) {
+    alertBox.style.display = 'none';
+    calculateSubtotal();
+    return;
+  }
+
+  const minPrice = parseFloat(opt.getAttribute('data-min'));
+  const cost = parseFloat(opt.getAttribute('data-cost'));
+
+  if (proposed < minPrice) {
+    alertBox.className = 'price-guard-box violation';
+    alertBox.innerHTML = `<strong>【BR-01 价格红线违规】</strong> 当前拟定单价 $${proposed.toFixed(2)} 低于该商品最低允许限价 $${minPrice.toFixed(2)}！请向上重新议价，否则系统将刚性拦截。`;
+    submitBtn.disabled = true;
+    submitBtn.style.opacity = '0.5';
+  } else {
+    alertBox.className = 'price-guard-box valid';
+    const profit = proposed - cost;
+    alertBox.innerHTML = `<strong>【BR-01 价格合规】</strong> 单价 $${proposed.toFixed(2)} 符合最低限价要求 (最低 $${minPrice.toFixed(2)})，预计单件毛利 $${profit.toFixed(2)}。`;
+    submitBtn.disabled = false;
+    submitBtn.style.opacity = '1';
+  }
+
+  calculateSubtotal();
+}
+
+function calculateSubtotal() {
+  const qty = parseInt(document.getElementById('pos_qty').value) || 0;
+  const price = parseFloat(document.getElementById('pos_price').value) || 0;
+  const subtotal = qty * price;
+  const comm = subtotal * currentRepComm;
+
+  document.getElementById('displaySubtotal').innerText = formatMoney(subtotal);
+  document.getElementById('displayCommission').innerText = '+' + formatMoney(comm);
+}
+
+async function submitSale(e) {
+  e.preventDefault();
+  const shiftId = parseInt(document.getElementById('pos_shift').value);
+  const prodId = parseInt(document.getElementById('pos_prod').value);
+  const qty = parseInt(document.getElementById('pos_qty').value);
+  const price = parseFloat(document.getElementById('pos_price').value);
+
+  if (!shiftId || !prodId || !qty || isNaN(price)) {
+    alert("请完整填写开单信息！");
+    return;
+  }
+
+  const body = {
+    shift_id: shiftId,
+    product_id: prodId,
+    quantity: qty,
+    actual_selling_price: price
+  };
+
+  try {
+    const res = await apiRequest('/api/sales', 'POST', body);
+    const receipt = res.data;
+
+    // 显示收据
+    document.getElementById('receiptId').innerText = `电子流水号 #${receipt.sale_id}`;
+    document.getElementById('rProdName').innerText = receipt.product_name;
+    document.getElementById('rQtyPrice').innerText = `${receipt.quantity} 件 × $${receipt.actual_selling_price.toFixed(2)}`;
+    document.getElementById('rSubtotal').innerText = formatMoney(receipt.subtotal);
+    document.getElementById('rTime').innerText = receipt.sale_time;
+    document.getElementById('rShiftInfo').innerText = `${receipt.event_name} (${receipt.booth_location}) - 顾问: ${receipt.salesperson_name}`;
+    document.getElementById('viewLedgerLink').href = `/ledger?shift_id=${shiftId}`;
+
+    document.getElementById('receiptBox').style.display = 'block';
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+  } catch (err) {
+    alert('出单失败: ' + err.message);
+  }
+}
+
+function resetForm() {
+  document.getElementById('receiptBox').style.display = 'none';
+  document.getElementById('pos_qty').value = 1;
+  document.getElementById('pos_price').value = '';
+  document.getElementById('priceGuardAlert').style.display = 'none';
+  calculateSubtotal();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}多维交叉决策分析 - Foxcore Retail{% endblock %}
+{% block page_title %}7大场景商品交叉分析{% endblock %}
+
+{% block header_actions %}
+  <a href="/products" class="btn btn-outline">商品档案</a>
+  <a href="/events" class="btn btn-outline">展会活动</a>
+{% endblock %}
+
+{% block content %}
+<!-- 7 大场景运营效能概览 (方案 D: 场景效能排行表 + 内嵌进度条) -->
+<div class="card" style="margin-bottom: 24px;">
+  <div class="card-header">
+    <span class="card-title">7 大展会场景宏观效能排行 (Scene Performance Leaderboard)</span>
+    <span style="font-size:11.5px; color:#777777;">指导商务合伙人 Liam 优化下季度展位竞标与品类备货</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width:40px; text-align:center;">#</th>
+            <th style="width:200px;">场景类型</th>
+            <th class="money" style="width:140px;">场景销售额</th>
+            <th class="col-progress" style="width:200px;">销售额占比</th>
+            <th style="width:100px; text-align:center;">销量 (件)</th>
+            <th class="money" style="width:120px;">毛利贡献</th>
+            <th style="width:110px; text-align:center;">综合毛利率</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for etype in sorted_event_types or event_types %}
+            {% set s = matrix_data.scene_summary.get(etype, {'revenue':0, 'units':0, 'profit':0, 'margin_pct':0}) %}
+            <tr>
+              <td style="text-align:center; font-weight:700; color:#777777;">{{ loop.index }}</td>
+              <td style="font-weight:600; color:#333333;">{{ etype }}</td>
+              <td class="money" style="font-weight:700; color:#333333;">${{ "%.2f"|format(s.revenue) }}</td>
+              <td class="col-progress">
+                <div class="progress-bar-container">
+                  <i class="bar-blue" style="width:{{ (s.revenue / 20000 * 100) if s.revenue > 0 else 0 }}%;"></i>
+                </div>
+              </td>
+              <td style="text-align:center; color:#555555;">{{ s.units }} 件</td>
+              <td class="money" style="color:#3c763d; font-weight:600;">+${{ "%.0f"|format(s.profit) }}</td>
+              <td style="text-align:center;">
+                <span class="label label-success">{{ s.margin_pct }}%</span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div style="padding: 8px 18px; background: #f9f9f9; border-top: 1px solid var(--border); font-size: 11.5px; color: #777777;">
+    场景类型数据涵盖安省 7 大核心快闪展会场景，数据实时归集自历届销售记录
+  </div>
+</div>
+
+<!-- 交叉透视立方体矩阵 (Cross-Tabulation Matrix) -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">场景 × 商品品类全景交叉销售透视矩阵</span>
+    <span style="font-size:0.8rem; color:#777777;">单品在不同场景下的销售额 ($) / 销量 (件)</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive" style="overflow-x: auto; width: 100%;">
+      <table class="data-table matrix-table" style="min-width: 900px;">
+        <thead>
+          <tr>
+            <th style="min-width: 140px; padding: 9px 12px;">商品品名</th>
+            <th class="money" style="min-width: 95px; padding: 9px 10px;">全场景总额</th>
+            <th style="min-width: 80px; padding: 9px 8px; text-align: center;">总毛利率</th>
+            {% for et in event_types %}
+            <th class="money" style="font-size:0.76rem; padding: 9px 8px;">{{ et }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in matrix_data.matrix %}
+          <tr>
+            <td style="font-weight: 600; color:#333333; padding: 9px 12px;">{{ r.product_name }}</td>
+            <td class="money" style="font-weight: 700; color:#333333; font-size:0.92rem; padding: 9px 10px;">
+              ${{ "%.2f"|format(r.total_revenue) }}
+              <div style="font-size:0.72rem; color:#777777; font-weight:normal;">{{ r.total_units }} 件</div>
+            </td>
+            <td style="text-align: center; padding: 9px 8px;">
+              {% set margin = (r.total_profit / r.total_revenue * 100) if r.total_revenue > 0 else 0 %}
+              <span class="label label-success">
+                {{ "%.1f"|format(margin) }}%
+              </span>
+            </td>
+            {% for et in event_types %}
+              {% set cell = r.by_type.get(et, {'units':0, 'revenue':0, 'profit':0}) %}
+              <td class="money" style="font-size:0.82rem; padding: 9px 8px;">
+                {% if cell.units > 0 %}
+                  <div style="font-weight:600; color:#333333;">${{ "%.0f"|format(cell.revenue) }}</div>
+                  <div style="color:#777777; font-size:0.7rem;">{{ cell.units }}件</div>
+                {% else %}
+                  <span style="color:#cccccc;">-</span>
+                {% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 选品与场景适销度商业洞察卡片 -->
+<div class="card" style="margin-top: 24px; background: #fdfefe; border: 1px solid #d9edf7;">
+  <div class="card-header" style="background: linear-gradient(180deg, #f5f8fa 0%, #edf4f8 100%); border-bottom: 1px solid #d9edf7;">
+    <span class="card-title" style="color:#337ab7;">商业智能场景适销度洞察与选品建议</span>
+  </div>
+  <div class="card-body" style="font-size:0.85rem; color:#555555; line-height: 1.7;">
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:16px;">
+      <div>
+        <strong style="color:#333333;">Waterfront Festival (水岸节):</strong><br>
+        泡泡枪 (Bubble Gun) 与冷感毛巾 (Cooling Towel) 表现最为突出。高温亲水环境刺激即时体验，建议配置最高展位库存。
+      </div>
+      <div>
+        <strong style="color:#333333;">Rib Fest (烤肉节):</strong><br>
+        表情抱枕 (Emoji Pillow) 与防晒冰袖销售集中，家庭与亲子客群偏好多件打包购买，现场议价成交率极高。
+      </div>
+      <div>
+        <strong style="color:#333333;">Trade Show (贸易展):</strong><br>
+        迷你无人机 (Mini Drone) 与星空投影灯等高客单价电子品类销量居首，客单毛利丰厚，适合重点陈列演示。
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

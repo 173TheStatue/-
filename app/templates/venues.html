@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}场馆主数据 - Foxcore Retail{% endblock %}
+{% block page_title %}承办场馆信息维护 (Venue){% endblock %}
+
+{% block header_actions %}
+  <button class="btn btn-primary" onclick="openAddVenueModal()">+ 新增场馆</button>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">场馆列表清单（已登记 {{ venues|length }} 个场馆）</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>编号</th>
+            <th>场馆名称</th>
+            <th>物理地址</th>
+            <th>承办展会数</th>
+            <th>布展与停车说明</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for v in venues %}
+          <tr>
+            <td><code>#{{ v.venue_id }}</code></td>
+            <td style="font-weight: 600;">{{ v.name }}</td>
+            <td>{{ v.address }}</td>
+            <td><span class="label label-default">{{ v.event_count }} 场</span></td>
+            <td style="max-width: 320px; font-size: 0.8rem; color:#777777;">{{ v.description or '暂无指引' }}</td>
+            <td>
+              <div style="display: flex; gap: 6px;">
+                <button class="btn btn-sm btn-outline" onclick='openEditVenueModal({{ v|tojson }})'>编辑</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteVenue({{ v.venue_id }}, '{{ v.name }}')">删除</button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div style="padding: 9px 18px; background: #f9f9f9; border-top: 1px solid var(--border); font-size: 11.5px; color: #777777;">
+    统计口径：共登记 {{ venues|length }} 个承办场馆 · 覆盖安省多伦多、密西沙加等核心巡展城市
+  </div>
+</div>
+
+<!-- 新增/编辑场馆模态弹窗 -->
+<div class="modal-overlay" id="venueModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 style="font-size: 1.15rem; font-weight:700;" id="venueModalTitle">新增承办场馆</h3>
+      <button class="modal-close" onclick="closeModal('venueModal')">&times;</button>
+    </div>
+    <form id="venueForm" onsubmit="submitVenue(event)">
+      <input type="hidden" id="v_id" value="">
+      <div class="modal-body">
+        <div class="form-group">
+          <label>场馆名称 *</label>
+          <input type="text" class="form-control" id="v_name" required placeholder="如 Exhibition Place">
+        </div>
+        <div class="form-group">
+          <label>详细物理地址 *</label>
+          <input type="text" class="form-control" id="v_address" required placeholder="如 100 Princes' Blvd, Toronto, ON">
+        </div>
+        <div class="form-group">
+          <label>停车指引与布展说明</label>
+          <textarea class="form-control" id="v_desc" rows="3" placeholder="车辆入口、装卸区与泊车指引"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('venueModal')">取消</button>
+        <button type="submit" class="btn btn-primary" id="v_submit_btn">确认保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openAddVenueModal() {
+  document.getElementById('venueModalTitle').innerText = '新增承办场馆';
+  document.getElementById('v_id').value = '';
+  document.getElementById('v_name').value = '';
+  document.getElementById('v_address').value = '';
+  document.getElementById('v_desc').value = '';
+  showModal('venueModal');
+}
+
+function openEditVenueModal(venue) {
+  document.getElementById('venueModalTitle').innerText = '编辑承办场馆信息';
+  document.getElementById('v_id').value = venue.venue_id;
+  document.getElementById('v_name').value = venue.name || '';
+  document.getElementById('v_address').value = venue.address || '';
+  document.getElementById('v_desc').value = venue.description || '';
+  showModal('venueModal');
+}
+
+async function submitVenue(e) {
+  e.preventDefault();
+  const id = document.getElementById('v_id').value;
+  const body = {
+    name: document.getElementById('v_name').value.trim(),
+    address: document.getElementById('v_address').value.trim(),
+    description: document.getElementById('v_desc').value.trim()
+  };
+  try {
+    const url = id ? `/api/master/venues/${id}` : '/api/master/venues';
+    const method = id ? 'PUT' : 'POST';
+    const res = await apiRequest(url, method, body);
+    alert(res.message);
+    location.reload();
+  } catch (err) {
+    alert('保存失败: ' + err.message);
+  }
+}
+
+async function deleteVenue(id, name) {
+  if (!confirm(`确定要删除场馆 "${name}" 吗？如果已有绑定的展会活动将无法删除。`)) return;
+  try {
+    const res = await apiRequest(`/api/master/venues/${id}`, 'DELETE');
+    alert(res.message);
+    location.reload();
+  } catch (err) {
+    alert('删除失败: ' + err.message);
+  }
+}
+</script>
+{% endblock %}

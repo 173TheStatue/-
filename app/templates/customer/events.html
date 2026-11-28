@@ -1,0 +1,65 @@
+{% extends "customer/base_customer.html" %}
+
+{% block title %}巡回展会导览 - Foxcore Retail{% endblock %}
+
+{% block content %}
+{% set active_tab = 'events' %}
+
+<div style="margin-bottom: 24px;">
+  <h1 style="font-size: 1.55rem; color: #333333; font-weight: 700; letter-spacing: -0.3px;">巡回展会活动与展位导览</h1>
+  <p style="font-size: 0.88rem; color: #777777; margin-top: 4px;">
+    实时掌握 Foxcore 在安省各大城市、公园与会展中心的出摊日程，查验展位编号与入场指引
+  </p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 22px;">
+  {% for ev in events %}
+  <div class="card" style="margin-bottom: 0;">
+    <div class="card-body">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+        <div>
+          <span class="badge" style="background:linear-gradient(180deg, #d9edf7 0%, #bce8f1 100%); color:#286090; margin-right: 8px; border-color:#93c5fd;">{{ ev.event_type }}</span>
+          <span class="badge {% if ev.status|lower in ['active', 'inprogress'] %}badge-active{% elif ev.status|lower in ['scheduled', 'planned'] %}badge-scheduled{% else %}badge-archived{% endif %}">{{ ev.customer_status }}</span>
+          <h2 style="font-size: 1.25rem; font-weight: 700; color: #333333; margin-top: 8px; letter-spacing: -0.3px;">{{ ev.event_name }}</h2>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 0.82rem; color: #777777;">展会举办周期</div>
+          <div style="font-size: 1.05rem; font-weight: 700; color: #337ab7;">{{ ev.start_date }} 至 {{ ev.end_date }}</div>
+        </div>
+      </div>
+
+      <p style="font-size: 0.88rem; color: #555555; line-height: 1.65; margin-bottom: 18px;">
+        {{ ev.event_description or '大型户外快闪零售节，客流密集，现场互动体验丰富。' }}
+      </p>
+
+      <!-- 物理展位高亮（紧邻展会信息） -->
+      <div style="margin-bottom: 14px;">
+        <div style="font-size: 0.82rem; font-weight: 700; color: #3c763d; margin-bottom: 6px;">Foxcore 现场专属物理展位：</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          {% for b in ev.booths %}
+            <span class="badge" style="background:linear-gradient(180deg, #dff0d8 0%, #d6e9c6 100%); color:#3c763d; font-size:0.85rem; padding: 5px 12px; font-weight:700; border:1px solid #4cae4c;">
+              摊位: {{ b.location }}
+            </span>
+          {% else %}
+            <span style="font-size: 0.82rem; color:#777777;">暂未分配具体点位</span>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- 场馆与交通指引（紧凑呈现，告别冗余长文本堆叠） -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; background: #f9f9f9; padding: 12px 14px; border-radius: 4px; border: 1px solid #dddddd; box-shadow: inset 0 1px 0 #ffffff; font-size: 0.82rem;">
+        <div>
+          <span style="font-weight: 700; color: #333333;">承办场馆: </span>
+          <span style="font-weight: 600; color: #333333;">{{ ev.venue_name }}</span>
+          <span style="color: #777777;"> ({{ ev.venue_address }})</span>
+        </div>
+        <div>
+          <span style="font-weight: 700; color: #333333;">现场指引: </span>
+          <span style="color: #666666;">{{ ev.venue_parking_guide or '按场馆导览标志前往 Foxcore 展位' }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

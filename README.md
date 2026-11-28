@@ -1,62 +1,147 @@
-# 系统分析与设计 · Foxcore Retail 展会零售与销售追踪系统
+# Foxcore Retail 展会零售与销售追踪系统 (v3.1)
 
-一份系统分析与设计报告，按 RUP 四阶段（业务建模 → 系统需求 → 系统分析 → 系统设计）逐层推演，最终落到 SQL Server 的物理数据模型与 T-SQL 脚本。
+基于 FastAPI 与 Microsoft SQL Server 的展会快闪零售管理系统，包含管理人员后台与客户选购商城两个入口。
 
-案例取自 Foxcore Retail——一家采用 Carnie（快闪）模式在多场展会间游击经营的零售团队。
+## 在线体验入口
 
-> **本仓库目前只有设计文档，不含系统实现代码。**
+- **网站门户（推荐电脑端打开）**：[http://8.163.118.230:8000/portal](http://8.163.118.230:8000/portal)
+- **手机端客户商城扫码体验**（模拟现场观众扫码登录 `/customer/login`）：
 
-| 篇幅 | 图 | 表 | 业务用例 | 系统用例 | 数据库 |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| 88 页 | 42 张 UML 图 | 26 张 | 9 个（BUC01–BUC09） | 10 个（UC01–UC10，6 个附完整规约） | 7 表 / 3 视图 / 1 函数 / 1 触发器 |
+<img src="docs/qr_customer.png" width="220" alt="手机端客户商城扫码登录二维码" />
 
-所有图都由 `puml/` 下的 PlantUML 源码生成，不是截图拼贴；所有 UML 图共用一套黑白线框样式。
+> 电脑端可通过上方门户链接进入管理人员后台或客户商城；手机端扫码可直接进入客户商城登录页体验选品与自提下单。
 
-## 案例与改进目标
-
-17 名销售顾问、28 个 SKU、单周末最多并发展开 3 场跨区域展会。销售在纸质便签上记账，展后由合伙人深夜把数百张褶皱便签手工转录进多个离散 Excel，单场对账平均耗时 3.5 小时，佣金核算争议率约 12%，且一线可以在不被追踪的情况下击穿最低限价成交。
-
-报告把这条业务链拆成可度量的指标，再倒推系统能力：
-
-| 度量指标 | 手工基线 | 目标值 |
-| :--- | :---: | :---: |
-| 单场展会结业 → 佣金核算确认周期（首要指标） | 3.5 h | ≤ 0.25 h |
-| 佣金核算争议率 | 12% | < 0.5% |
-| 跨展会 / 跨品类经营分析报表编制周期 | ≈ 16 h（2 个工作日） | < 10 min |
-| 低于最低限价的违规成交 | 时有发生 | 0（事前拦截） |
-
-## 文档结构
-
-| 章节 | 主要内容 | 关键产物 |
+| 入口 | 地址 | 说明 |
 | :--- | :--- | :--- |
-| **第一章 业务建模** | 业务事实与假设登记、涉众权力-利益矩阵与「老大」判定、愿景指标推导模型、9 个业务用例、现状与改进流程、3 个生命周期状态机、领域类图与 Barker ERD、业务规则矩阵、业务→系统追踪矩阵 | 图 1-1 ~ 1-18 |
-| **第二章 系统需求** | 系统执行者与上下文边界、功能需求优先级评定、10 个系统用例、6 份用例规约（UC04/06/07/08/09/10）、操作权限矩阵、URPS 非功能需求、外部约束 | 图 2-1 ~ 2-3 |
-| **第三章 系统分析** | 四色原型建模、充血模型与 BCE 分工、分析类图与操作契约、4 张分析序列图（含价格击穿异常路径）、实体状态机与操作合法性矩阵、对象图实例验证 | 图 3-1 ~ 3-11 |
-| **第四章 系统设计** | 物理部署图与组件图、设计类图、事务控制时序图、概念模型 → 关系模式映射与 3NF 无损分解证明、7 张表数据字典、T-SQL 建库脚本、佣金对账视图与排班冲突检测函数、RBAC 与审计触发器、备份恢复方案 | 图 4-1 ~ 4-5、`tools/sqlserver_ddl.sql` |
+| 双端门户 | http://8.163.118.230:8000/portal | 管理端 / 客户端选择页 |
+| 管理端登录 | http://8.163.118.230:8000/admin/login | 运营排班、POS 开单、结算与分析 |
+| 客户商城 | http://8.163.118.230:8000/customer/login | 展会浏览、商品选购与自提下单 |
+| 接口文档 | http://8.163.118.230:8000/docs | FastAPI Swagger UI |
 
-完整 PDF：**`foxcore-report.pdf`**。
+### 演示账号
 
-## 构建
+**管理人员（`dbo.sys_user`）**
 
-依赖：
+| 角色 | 账号 | 密码 | 说明 |
+| :--- | :--- | :--- | :--- |
+| 系统管理员 / 运营主管 | `admin` | `admin123` | Mitchell Fox，拥有全模块管理及展后审计锁定权限 |
+| 商务投资主管 | `liam` | `liam123` | Liam Corrigan，负责场馆展会维护与多维交叉分析 |
+| 展位销售代表 | `staff` | `staff123` | Emily Chen，负责现场 POS 开单与个人提成流水查看 |
 
-- **Python 3.11+**：`Pillow`、`matplotlib`、`pdfplumber`
-- **Java 8+**：跑 `plantuml.jar`
+**客户（`dbo.customer`）**
 
-## 实现细节
+| 账号 | 密码 | 姓名 | 联系电话 |
+| :--- | :--- | :--- | :--- |
+| `alice` | `alice123` | Alice Johnson | 416-555-8888 |
+| `bob` | `bob123` | Bob Smith | 905-555-9999 |
+| `customer1` | `123456` | David Wang | 647-555-6666 |
 
-**1. 中文长标识符断行**
+> 客户商城也支持通过 `/customer/register` 自助注册新账号。
 
-`venue_id`、`NVARCHAR(MAX)`、`SalesConsultant` 这类在窄表格列里会溢出。`convert.py` 在 CamelCase 边界、下划线和左括号前插入断行点，26 张表因此没有出现 Overfull。
+---
 
-**2. SQL Server 而不是 MySQL**
+## 功能概述
 
-全文按 T-SQL 书写：`IDENTITY(1,1)`、`NVARCHAR/NVARCHAR(MAX)`、`DATETIME2(0)`、`CHECK` 约束，排序规则 `Chinese_PRC_CI_AS`，驱动用 `pymssql`。
+### 管理端（`/admin/login`）
+- **基础主数据（UC01~UC05）**：场馆、展会、展位、商品、销售顾问及注册客户档案维护。
+- **展位排班（UC06）**：为展会展位指派销售顾问与工作时段，自动检查展期范围及时间冲突。
+- **现场开单 POS（UC07）**：选择商品与数量并录入成交单价，低于商品最低售价时实时阻止提交。
+- **班次流水与提成（UC09）**：销售顾问查看本人各班次的成交明细、总销售额及预估提成。
+- **展后结算与审计锁定（UC08）**：汇总单场展会的总营业额、采购成本、毛利及各顾问佣金；确认结算后将班次锁定为 `Audited`、展会置为 `Reconciled`，历史记录不可再修改。
+- **展会场景交叉分析（UC10）**：按 7 类展会场景与商品维度统计销量、销售额、均价与毛利表现。
 
-## 说明
+### 客户端（`/customer/login`）
+- **展会导览**：查看各巡回展会日程、场馆信息及展位分布。
+- **商品选购与下单**：浏览在售商品与参考价，加入购物车并选择现场展位下单，生成 `FOX-...` 自提核销码。
+- **订单与个人中心**：查看个人历史订单、成交单价与提货码，维护联系方式与常用地址。
 
-- 尚无实现代码。文档中对落地技术栈的规划是 Python 3.11 + FastAPI + pymssql + SQL Server 2019+。
+---
 
-## 作者
+## 核心业务规则
 
-周春尧 · 8102240203 · 信管 T2401 · 指导教师：毕文杰 教授
+系统在应用服务层与 SQL Server 数据库层（约束与触发器）同时执行业务校验：
+
+- **BR-01 最低限价保护**：实际成交单价必须满足 `actual_selling_price >= min_selling_price`，前端提供 `/api/sales/validate-price` 实时校验，数据库触发器 `trg_sale_price_guard` 负责兜底拦截并回滚事务。
+- **BR-02 排班时间互斥**：同一销售顾问在同一天不可被安排时间重叠的两个班次，由服务层与触发器 `trg_shift_overlap_guard` 双重拦截。
+- **BR-06 采购价格梯度**：创建或修改商品时校验 `wholesale_cost < min_selling_price`。
+- **BR-07 展期窗口限制**：排班日期必须位于所属展会的 `[start_date, end_date]` 区间内（触发器 `trg_shift_date_guard`）。
+
+---
+
+## 项目结构
+
+```text
+.
+├── app/
+│   ├── main.py              # FastAPI 应用入口与中间件配置
+│   ├── models.py            # 请求/响应数据模型
+│   ├── routers/             # 页面路由与 REST API 路由
+│   ├── services/            # 业务逻辑与数据库访问封装
+│   ├── static/              # 样式、脚本与静态图片
+│   └── templates/           # Jinja2 前端页面模板（管理端与客户端）
+├── docs/
+│   └── qr_customer.png      # 手机端客户商城扫码登录二维码
+├── sql/
+│   └── foxcore_full.sql     # SQL Server 建表、视图、触发器及初始数据脚本
+├── tests/
+│   └── test_system.py       # 系统集成测试脚本
+├── config.py                # 配置加载模块
+├── db.py                    # pymssql 数据库连接与异常处理
+├── run.py                   # 本地启动脚本
+├── requirements.txt         # Python 依赖清单
+├── Dockerfile               # Docker 构建文件
+├── docker-compose.yml       # Docker Compose 编排文件
+└── .env.example             # 环境变量配置模板
+```
+
+---
+
+## 本地运行与部署
+
+### 1. 初始化数据库
+
+在 Microsoft SQL Server 中创建数据库 `FoxcoreDB` 及对应登录账号，然后执行 [sql/foxcore_full.sql](sql/foxcore_full.sql) 创建 9 张数据表、4 个统计视图（`v_event_summary`、`v_commission`、`v_shift_sales`、`v_category_performance`）、3 个触发器及示例数据。
+
+### 2. 配置环境变量
+
+```bash
+cp .env.example .env
+```
+
+编辑 `.env`，填写实际的 SQL Server 连接信息（`DB_SERVER`、`DB_PORT`、`DB_NAME`、`DB_USER`、`DB_PASSWORD` 等）。
+
+### 3. 启动应用
+
+方式一：本地 Python 运行（需要 Python 3.10+）
+
+```bash
+pip install -r requirements.txt
+python run.py
+```
+
+方式二：Docker Compose 运行
+
+```bash
+docker compose up -d --build
+```
+
+服务启动后访问 `http://localhost:8000/portal`。
+
+---
+
+## 集成测试
+
+确保 `.env` 中的数据库连接可用后，运行：
+
+```bash
+python tests/test_system.py
+```
+
+测试覆盖数据库连接、主数据读取、BR-01 / BR-02 / BR-06 规则校验、UC08 / UC09 / UC10 计算逻辑以及双端身份认证与下单流程。
+
+---
+
+## 技术栈
+
+- **后端**：Python 3.10+、FastAPI、Uvicorn、Jinja2
+- **数据库**：Microsoft SQL Server、`pymssql`

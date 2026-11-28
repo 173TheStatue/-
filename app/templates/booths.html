@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}展位点位 - Foxcore Retail{% endblock %}
+{% block page_title %}物理展位点位维护 (Booth){% endblock %}
+
+{% block header_actions %}
+  <button class="btn btn-primary" onclick="openAddBoothModal()">+ 新增物理展位</button>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">展位点位列表（共 {{ booths|length }} 个物理摊位）</span>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <label style="font-size:0.85rem; color:#777777;">按展会筛选:</label>
+      <select class="form-control" style="width: auto; padding: 4px 8px; font-size: 0.82rem;" onchange="filterEvent(this.value)">
+        <option value="">全部展会</option>
+        {% for ev in events %}
+        <option value="{{ ev.event_id }}" {% if selected_event_id == ev.event_id %}selected{% endif %}>{{ ev.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>展位编号</th>
+            <th>物理点位编码</th>
+            <th>所属展会</th>
+            <th>展会状态</th>
+            <th>已编排班次数</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in booths %}
+          <tr>
+            <td><code>#{{ b.booth_id }}</code></td>
+            <td style="font-weight: 700; color: #337ab7;">{{ b.location }}</td>
+            <td>{{ b.event_name }}</td>
+            <td><span class="badge badge-{{ b.event_status|lower }}">{{ {'Active':'进行中', 'Draft':'草稿', 'Completed':'已完结', 'Archived':'已归档'}.get(b.event_status, b.event_status) }}</span></td>
+            <td>{{ b.shift_count }} 班次</td>
+            <td>
+              <div style="display: flex; gap: 6px;">
+                <button class="btn btn-sm btn-outline" onclick='openEditBoothModal({{ b|tojson }})'>编辑</button>
+                <a href="/shifts?booth_id={{ b.booth_id }}" class="btn btn-sm btn-outline">查看排班</a>
+                <button class="btn btn-sm btn-danger" onclick="deleteBooth({{ b.booth_id }}, '{{ b.location }}')">删除</button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div style="padding: 9px 18px; background: #f9f9f9; border-top: 1px solid var(--border); font-size: 11.5px; color: #777777;">
+    统计口径：共登记 {{ booths|length }} 个物理展位 · 按展会活动点位归集
+  </div>
+</div>
+
+<!-- 新增/编辑展位模态弹窗 -->
+<div class="modal-overlay" id="boothModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 style="font-size: 1.15rem; font-weight:700;" id="boothModalTitle">添加物理展位点位</h3>
+      <button class="modal-close" onclick="closeModal('boothModal')">&times;</button>
+    </div>
+    <form id="boothForm" onsubmit="submitBooth(event)">
+      <input type="hidden" id="b_id" value="">
+      <div class="modal-body">
+        <div class="form-group">
+          <label>所属展会 *</label>
+          <select class="form-control" id="b_event" required>
+            {% for ev in events %}
+            <option value="{{ ev.event_id }}">{{ ev.name }} ({{ ev.start_date }} ~ {{ ev.end_date }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>展位点位编码 (如 Row S / S11, Row A / A01) *</label>
+          <input type="text" class="form-control" id="b_location" required placeholder="如 Row S / S11">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('boothModal')">取消</button>
+        <button type="submit" class="btn btn-primary" id="b_submit_btn">确认保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filterEvent(eventId) {
+  if (eventId) {
+    location.href = `/booths?event_id=${eventId}`;
+  } else {
+    location.href = '/booths';
+  }
+}
+
+function openAddBoothModal() {
+  document.getElementById('boothModalTitle').innerText = '添加物理展位点位';
+  document.getElementById('b_id').value = '';
+  document.getElementById('b_location').value = '';
+  showModal('boothModal');
+}
+
+function openEditBoothModal(b) {
+  document.getElementById('boothModalTitle').innerText = '编辑物理展位点位';
+  document.getElementById('b_id').value = b.booth_id;
+  document.getElementById('b_location').value = b.location || '';
+  document.getElementById('b_event').value = b.event_id;
+  showModal('boothModal');
+}
+
+async function submitBooth(e) {
+  e.preventDefault();
+  const id = document.getElementById('b_id').value;
+  const body = {
+    event_id: parseInt(document.getElementById('b_event').value),
+    location: document.getElementById('b_location').value.trim()
+  };
+  try {
+    const url = id ? `/api/master/booths/${id}` : '/api/master/booths';
+    const method = id ? 'PUT' : 'POST';
+    const res = await apiRequest(url, method, body);
+    alert(res.message);
+    location.reload();
+  } catch (err) {
+    alert('保存失败: ' + err.message);
+  }
+}
+
+async function deleteBooth(id, loc) {
+  if (!confirm(`确定要删除展位 "${loc}" 吗？如果已有编排班次将无法删除。`)) return;
+  try {
+    const res = await apiRequest(`/api/master/booths/${id}`, 'DELETE');
+    alert(res.message);
+    location.reload();
+  } catch (err) {
+    alert('删除失败: ' + err.message);
+  }
+}
+</script>
+{% endblock %}

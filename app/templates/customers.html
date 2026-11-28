@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}注册客户管理 - Foxcore Retail{% endblock %}
+{% block page_title %}注册客户档案与消费追溯 (Customer Management){% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">注册客户列表（共 {{ customers|length }} 位客户）</span>
+    <span style="font-size:0.8rem; color:#777777;">支持追溯客户的订单总数与累计消费金额</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>客户编号</th>
+            <th>客户账号 (Username)</th>
+            <th>真实姓名</th>
+            <th style="white-space: nowrap;">联系电话</th>
+            <th>电子邮箱</th>
+            <th>常用地址</th>
+            <th style="text-align: center;">历史订单数</th>
+            <th class="money">累计消费总额</th>
+            <th style="white-space: nowrap;">注册时间</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in customers %}
+          <tr>
+            <td><code>#{{ c.customer_id }}</code></td>
+            <td style="font-weight: 600; color: #333333;">{{ c.username }}</td>
+            <td style="font-weight: 600; white-space: nowrap;">{{ c.full_name }}</td>
+            <td style="white-space: nowrap;">{{ c.phone }}</td>
+            <td>{{ c.email or '-' }}</td>
+            <td style="font-size: 0.82rem; color: #555555;">{{ c.address or '-' }}</td>
+            <td style="font-weight: 500; color: #555555; text-align: center;">
+              {{ c.total_orders }} 笔
+            </td>
+            <td class="money" style="font-weight: 700; color: #333333; font-size:0.95rem;">
+              ${{ "%.2f"|format(c.total_spend) }}
+            </td>
+            <td style="font-size: 0.8rem; color: #777777; white-space: nowrap;">{{ (c.created_at|string)[:19].replace('T', ' ') }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div style="padding: 9px 18px; background: #f9f9f9; border-top: 1px solid var(--border); font-size: 11.5px; color: #777777;">
+    统计口径：共 {{ customers|length }} 位注册客户 · 消费金额依据销售订单（Sale）实时汇总
+  </div>
+</div>
+{% endblock %}

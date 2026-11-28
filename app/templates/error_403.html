@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}403 权限受限 - Foxcore Retail{% endblock %}
+{% block page_title %}访问受限 (Permission Denied){% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 600px; margin: 40px auto; text-align: center; padding: 40px 24px;">
+  <div style="margin-bottom: 16px; color:#d9534f;">
+    <svg class="ui-icon" style="width:52px; height:52px; stroke-width:1.5;" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+  </div>
+  <h2 style="margin-bottom: 12px; color: #333333; font-weight: 700;">权限不足，无法访问该模块</h2>
+  <p style="color: #777777; font-size: 0.95rem; line-height: 1.6; margin-bottom: 24px;">
+    {{ message or "依据《Foxcore Retail 数据实体操作权限与控制矩阵表》，您当前所属角色暂未被授予此模块的操作权限。" }}
+  </p>
+  <div style="background: rgba(248, 250, 252, 0.85); border: 1px dashed #cccccc; border-radius: 4px; padding: 16px; margin-bottom: 24px; text-align: left; font-size: 0.85rem; color: #555555; box-shadow: inset 0 1px 0 #ffffff;">
+    <div><strong>当前登录账号：</strong>{{ admin_user.username }} ({{ admin_user.full_name }})</div>
+    <div style="margin-top:4px;"><strong>所属业务角色：</strong><span class="badge" style="background:linear-gradient(180deg, #d9edf7 0%, #bce8f1 100%); color:#31708f; border-color:#bce8f1;">{{ admin_user.role }}</span></div>
+    <div style="margin-top: 8px; color: #999999; font-size:0.8rem;">如需开通更高层级或对应模块权限，请联系运营主管 Mitchell Fox 进行角色调整。</div>
+  </div>
+  <div>
+    <a href="{{ back_url or '/' }}" class="btn btn-primary">返回运营驾驶舱</a>
+    <a href="/portal" class="btn btn-outline" style="margin-left: 10px;">切换其他账号</a>
+  </div>
+</div>
+{% endblock %}

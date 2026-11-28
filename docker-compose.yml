@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  foxcore-web:
+    build: .
+    container_name: foxcore_retail_web
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - DB_SERVER=${DB_SERVER:-host.docker.internal}
+      - DB_PORT=${DB_PORT:-1433}
+      - DB_NAME=${DB_NAME:-FoxcoreDB}
+      - DB_USER=${DB_USER:-foxcore}
+      - DB_PASSWORD=${DB_PASSWORD:-Foxcore_Password_2026!}
+      - DB_CHARSET=UTF-8
+      - APP_HOST=0.0.0.0
+      - APP_PORT=8000
+      - DEBUG=False
+    extra_hosts:
+      # 允许容器访问宿主机上的 SQL Server
+      - "host.docker.internal:host-gateway"

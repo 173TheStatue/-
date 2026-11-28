@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+
+{% block title %}展会主档 - Foxcore Retail{% endblock %}
+{% block page_title %}展会活动主档管理 (Event){% endblock %}
+
+{% block header_actions %}
+  <button class="btn btn-primary" onclick="openAddEventModal()">+ 创建新展会</button>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">展会主档列表（共 {{ events|length }} 场）</span>
+    <span style="font-size: 0.8rem; color: #777777;">支持 7 大经典场景与全生命周期状态流转</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>编号</th>
+            <th style="min-width: 260px;">展会名称</th>
+            <th>场景类型 (7大场景)</th>
+            <th style="white-space: nowrap;">举办周期</th>
+            <th>承办场馆</th>
+            <th style="width: 72px; text-align: center;">展位数</th>
+            <th style="width: 72px; text-align: center;">班次数</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in events %}
+          <tr>
+            <td><code>#{{ ev.event_id }}</code></td>
+            <td style="font-weight: 600;">{{ ev.name }}</td>
+            <td><span class="badge" style="background:linear-gradient(180deg, #d9edf7 0%, #bce8f1 100%); color:#31708f; border-color:#bce8f1;">{{ ev.event_type }}</span></td>
+            <td style="white-space: nowrap;">{{ ev.start_date }} ~ {{ ev.end_date }}</td>
+            <td>{{ ev.venue_name }}</td>
+            <td style="text-align: center;">{{ ev.booth_count }}</td>
+            <td style="text-align: center;">{{ ev.shift_count }}</td>
+            <td><span class="badge badge-{{ ev.status|lower }}">{{ ev.status }}</span></td>
+            <td>
+              <div style="display: flex; gap: 6px; flex-wrap: nowrap;">
+                <button class="btn btn-sm btn-outline" onclick='openEditEventModal({{ ev|tojson }})'>编辑</button>
+                <a href="/booths?event_id={{ ev.event_id }}" class="btn btn-sm btn-outline">展位</a>
+                <a href="/shifts?event_id={{ ev.event_id }}" class="btn btn-sm btn-outline">排班</a>
+                <a href="/settlement?event_id={{ ev.event_id }}" class="btn btn-sm btn-success">核算</a>
+                <button class="btn btn-sm btn-danger" onclick="deleteEvent({{ ev.event_id }}, '{{ ev.name }}')">删除</button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div style="padding: 9px 18px; background: #f9f9f9; border-top: 1px solid var(--border); font-size: 11.5px; color: #777777;">
+    统计口径：共 {{ events|length }} 场巡回展会 · 覆盖 7 大经典场景与全部签约场馆
+  </div>
+</div>
+
+<!-- 新增/编辑展会模态弹窗 -->
+<div class="modal-overlay" id="eventModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 style="font-size: 1.15rem; font-weight:700;" id="eventModalTitle">创建新展会活动</h3>
+      <button class="modal-close" onclick="closeModal('eventModal')">&times;</button>
+    </div>
+    <form id="eventForm" onsubmit="submitEvent(event)">
+      <input type="hidden" id="ev_id" value="">
+      <div class="modal-body">
+        <div class="form-group">
+          <label>展会名称 *</label>
+          <input type="text" class="form-control" id="ev_name" required placeholder="如 Ottawa River Rib Fest 2027">
+        </div>
+        <div class="form-group">
+          <label>7 大场景类型 *</label>
+          <select class="form-control" id="ev_type" required>
+            <option value="Trade Show">Trade Show (贸易展/室内专业展)</option>
+            <option value="Rib Fest">Rib Fest (烤肉美食节)</option>
+            <option value="Waterfront Festival">Waterfront Festival (水岸节/滨湖嘉年华)</option>
+            <option value="Music Festival">Music Festival (户外音乐节)</option>
+            <option value="Beer Festival">Beer Festival (啤酒文化节)</option>
+            <option value="Sporting Event">Sporting Event (体育赛事/健美展)</option>
+            <option value="Street Festival">Street Festival (街头文化节/市集)</option>
+          </select>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>开幕日期 *</label>
+            <input type="date" class="form-control" id="ev_start" required>
+          </div>
+          <div class="form-group">
+            <label>闭幕日期 *</label>
+            <input type="date" class="form-control" id="ev_end" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>承办场馆 *</label>
+          <select class="form-control" id="ev_venue" required>
+            {% for v in venues %}
+            <option value="{{ v.venue_id }}">{{ v.name }} ({{ v.address }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group" id="ev_status_group" style="display:none;">
+          <label>展会生命周期状态</label>
+          <select class="form-control" id="ev_status">
+            <option value="Planned">Planned (筹备中)</option>
+            <option value="Scheduled">Scheduled (排班就绪)</option>
+            <option value="Active">Active (开摊营业中)</option>
+            <option value="Closed">Closed (已闭展待核算)</option>
+            <option value="Reconciled">Reconciled (已完成对账)</option>
+            <option value="Archived">Archived (已审计归档)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>展会定位与描述</label>
+          <textarea class="form-control" id="ev_desc" rows="2" placeholder="目标客流特征与主推品类倾向"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('eventModal')">取消</button>
+        <button type="submit" class="btn btn-primary" id="ev_submit_btn">确认保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openAddEventModal() {
+  document.getElementById('eventModalTitle').innerText = '创建新展会活动';
+  document.getElementById('ev_id').value = '';
+  document.getElementById('ev_name').value = '';
+  document.getElementById('ev_type').value = 'Trade Show';
+  document.getElementById('ev_start').value = '';
+  document.getElementById('ev_end').value = '';
+  document.getElementById('ev_desc').value = '';
+  document.getElementById('ev_status_group').style.display = 'none';
+  showModal('eventModal');
+}
+
+function openEditEventModal(ev) {
+  document.getElementById('eventModalTitle').innerText = '编辑展会活动信息';
+  document.getElementById('ev_id').value = ev.event_id;
+  document.getElementById('ev_name').value = ev.name || '';
+  document.getElementById('ev_type').value = ev.event_type || 'Trade Show';
+  document.getElementById('ev_start').value = ev.start_date || '';
+  document.getElementById('ev_end').value = ev.end_date || '';
+  document.getElementById('ev_venue').value = ev.venue_id;
+  document.getElementById('ev_desc').value = ev.description || '';
+  document.getElementById('ev_status').value = ev.status || 'Planned';
+  document.getElementById('ev_status_group').style.display = 'block';
+  showModal('eventModal');
+}
+
+async function submitEvent(e) {
+  e.preventDefault();
+  const id = document.getElementById('ev_id').value;
+  const body = {
+    name: document.getElementById('ev_name').value.trim(),
+    event_type: document.getElementById('ev_type').value,
+    start_date: document.getElementById('ev_start').value,
+    end_date: document.getElementById('ev_end').value,
+    venue_id: parseInt(document.getElementById('ev_venue').value),
+    description: document.getElementById('ev_desc').value.trim()
+  };
+  if (id) {
+    body.status = document.getElementById('ev_status').value;
+  } else {
+    body.status = 'Planned';
+  }
+  try {
+    const url = id ? `/api/master/events/${id}` : '/api/master/events';
+    const method = id ? 'PUT' : 'POST';
+    const res = await apiRequest(url, method, body);
+    alert(res.message);
+    location.reload();
+  } catch (err) {
+    alert('保存失败: ' + err.message);
+  }
+}
+
+async function deleteEvent(id, name) {
+  if (!confirm(`确定要删除展会 "${name}" 吗？如果已有配置展位或排班将无法删除。`)) return;
+  try {
+    const res = await apiRequest(`/api/master/events/${id}`, 'DELETE');
+    alert(res.message);
+    location.reload();
+  } catch (err) {
+    alert('删除失败: ' + err.message);
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,252 @@
+{% extends "customer/base_customer.html" %}
+
+{% block title %}我的购物车 - Foxcore Retail{% endblock %}
+
+{% block content %}
+{% set active_tab = 'cart' %}
+
+<div style="margin-bottom: 24px;">
+  <h1 style="font-size: 1.6rem; color: #333333; font-weight: 700; letter-spacing: -0.3px;">我的选购购物车</h1>
+  <p style="font-size: 0.88rem; color: #777777; margin-top: 4px;">
+    核对选购商品与自提展位点位，确认下单后将自动生成现场核销小票
+  </p>
+</div>
+
+<div class="cart-layout-grid" style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px; align-items: flex-start;">
+  <!-- 购物车单品清单 -->
+  <div class="card" style="margin-bottom: 0;">
+    <div class="card-header">
+      <span class="card-title">已选购快闪好物清单</span>
+      <button class="btn btn-sm btn-outline" onclick="clearCart()">清空购物车</button>
+    </div>
+    <div class="card-body" style="padding: 0;">
+      <div class="table-responsive">
+        <table class="data-table" id="cartTable">
+          <thead>
+            <tr>
+              <th>商品品名</th>
+              <th>单价</th>
+              <th style="width: 120px;">数量</th>
+              <th>小计金额</th>
+              <th style="min-width: 72px; text-align: center; padding-right: 14px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="cartTableBody">
+            <!-- 由 JS 渲染 -->
+          </tbody>
+        </table>
+      </div>
+      <div id="emptyCartNotice" style="display:none; text-align:center; padding: 48px 20px; color:#777777;">
+        <div style="margin-bottom: 12px; color:#999999;">
+          <svg class="ui-icon" style="width:48px; height:48px; stroke-width:1.4;" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+        </div>
+        <p style="font-size: 1rem; font-weight:700; color:#444444;">您的购物车空空如也</p>
+        <p style="font-size: 0.82rem; margin-top: 4px;">快去挑选心仪的现场快闪好物吧！</p>
+        <a href="/customer/products" class="btn btn-success" style="margin-top: 16px;">去挑选商品</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 结算与自提点选择侧边栏 -->
+  <div class="card" style="margin-bottom: 0;">
+    <div class="card-header">
+      <span class="card-title">自提与结算信息</span>
+    </div>
+    <div class="card-body">
+      <div class="form-group">
+        <label>选择自提展会与展位 *</label>
+        <select class="form-control" id="targetBoothSelect">
+          {% for ev in events %}
+            <optgroup label="{{ ev.event_name }} ({{ ev.venue_name }})">
+              {% for b in ev.booths %}
+              <option value="{{ b.booth_id }}">
+                {{ ev.event_name }} - 展位: {{ b.location }}
+              </option>
+              {% else %}
+              <option value="" disabled>{{ ev.event_name }} - 现场展位</option>
+              {% endfor %}
+            </optgroup>
+          {% endfor %}
+        </select>
+        <small style="color:#777777; font-size:0.75rem; margin-top:4px; display:block;">
+          下单后凭借提货凭单直接前往该展位领取
+        </small>
+      </div>
+
+      <div style="background: rgba(248, 250, 252, 0.85); border: 1px solid #dddddd; border-radius: 4px; padding: 14px; margin-bottom: 20px; box-shadow: inset 0 1px 0 #ffffff;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:0.88rem;">
+          <span style="color:#777777;">选购件数总计:</span>
+          <strong id="summaryCount">0 件</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline;">
+          <span style="color:#333333; font-weight:700;">订单应付总额:</span>
+          <span style="font-size:1.85rem; font-weight: 700; color:#449d44; letter-spacing:-0.5px;" id="summaryTotal">$0.00</span>
+        </div>
+      </div>
+
+      {% if customer_user %}
+        <div style="margin-bottom: 16px; font-size:0.82rem; color:#555555; background:linear-gradient(180deg, #f0fdf4 0%, #dff0d8 100%); padding:12px 14px; border-radius: 4px; border:1px solid #d6e9c6;">
+          <div><strong>下单客户：</strong>{{ customer_user.full_name }}</div>
+          <div style="margin-top:2px;"><strong>联系电话：</strong>{{ customer_user.phone }}</div>
+        </div>
+        <button id="submitOrderBtn" class="btn btn-success" style="width: 100%; justify-content: center; padding: 12px; font-size: 1rem; font-weight: 700;" onclick="submitOrder()">
+          确认并提交订单
+        </button>
+      {% else %}
+        <div style="margin-bottom: 16px; font-size:0.82rem; color:#b45309; background:linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%); padding:12px 14px; border-radius: 4px; border:1px solid #fde68a;">
+          您尚未登录客户账号，请先登录后再提交订单。
+        </div>
+        <a href="/customer/login?next=/customer/cart" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 12px; font-size: 1rem; font-weight: 700;">
+          登录客户账号以结算
+        </a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- 下单成功弹窗 -->
+<div class="modal-overlay" id="orderSuccessModal">
+  <div class="modal-content" style="text-align: center; padding: 32px 28px;">
+    <div style="margin-bottom: 12px; color:#5cb85c;">
+      <svg class="ui-icon" style="width:52px; height:52px; stroke-width:1.6;" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+    </div>
+    <h3 style="font-size: 1.45rem; color: #449d44; font-weight: 700; margin-bottom: 8px; letter-spacing:-0.3px;">下单成功！</h3>
+    <p style="font-size: 0.88rem; color: #555555; margin-bottom: 18px;">
+      您的快闪提单已实时落盘至 Foxcore 零售系统
+    </p>
+
+    <div style="background:#f0fdf4; border:2px dashed #5cb85c; border-radius: 4px; padding:16px; margin-bottom:22px; text-align:left; font-size:0.85rem; line-height:1.7;">
+      <div><strong>现场核销自提码:</strong> <span id="resPickupCode" style="font-size:1.2rem; font-weight: 700; color:#449d44;"></span></div>
+      <div><strong>下单时间:</strong> <span id="resTime"></span></div>
+      <div><strong>实付总额:</strong> <strong id="resTotal" style="color:#337ab7; font-size:1.1rem;"></strong></div>
+    </div>
+
+    <div style="display:flex; gap:12px; justify-content:center;">
+      <a href="/customer/orders" class="btn btn-success">查看我的全部订单</a>
+      <a href="/customer/products" class="btn btn-outline">继续逛逛</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function renderCart() {
+  const cart = getCart();
+  const tbody = document.getElementById('cartTableBody');
+  const emptyNotice = document.getElementById('emptyCartNotice');
+  const submitBtn = document.getElementById('submitOrderBtn');
+  tbody.innerHTML = '';
+
+  if (!cart || cart.length === 0) {
+    emptyNotice.style.display = 'block';
+    document.getElementById('cartTable').style.display = 'none';
+    document.getElementById('summaryCount').innerText = '0 件';
+    document.getElementById('summaryTotal').innerText = '$0.00';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.style.opacity = '0.5';
+      submitBtn.style.cursor = 'not-allowed';
+    }
+    return;
+  }
+
+  emptyNotice.style.display = 'none';
+  document.getElementById('cartTable').style.display = 'table';
+  if (submitBtn) {
+    submitBtn.disabled = false;
+    submitBtn.style.opacity = '1';
+    submitBtn.style.cursor = 'pointer';
+  }
+
+  let totalQty = 0;
+  let totalAmount = 0.0;
+
+  cart.forEach((item, index) => {
+    const qty = item.quantity || 1;
+    const price = parseFloat(item.price) || 0;
+    const subtotal = price * qty;
+    totalQty += qty;
+    totalAmount += subtotal;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="font-weight:600; color:#333333;">${item.name}</td>
+      <td>$${price.toFixed(2)}</td>
+      <td>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="btn btn-sm btn-outline" style="padding:2px 8px;" onclick="changeQty(${index}, -1)">-</button>
+          <span style="font-weight:700; width:24px; text-align:center;">${qty}</span>
+          <button class="btn btn-sm btn-outline" style="padding:2px 8px;" onclick="changeQty(${index}, 1)">+</button>
+        </div>
+      </td>
+      <td style="font-weight:700; color:#449d44;">$${subtotal.toFixed(2)}</td>
+      <td style="text-align: center; padding-right: 14px;">
+        <button class="btn btn-sm btn-danger" onclick="removeItem(${index})">删除</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('summaryCount').innerText = `${totalQty} 件`;
+  document.getElementById('summaryTotal').innerText = `$${totalAmount.toFixed(2)}`;
+}
+
+function changeQty(index, delta) {
+  let cart = getCart();
+  if (cart[index]) {
+    cart[index].quantity = (cart[index].quantity || 1) + delta;
+    if (cart[index].quantity <= 0) {
+      cart.splice(index, 1);
+    }
+    saveCart(cart);
+    renderCart();
+  }
+}
+
+function removeItem(index) {
+  let cart = getCart();
+  cart.splice(index, 1);
+  saveCart(cart);
+  renderCart();
+}
+
+function clearCart() {
+  if (confirm("确定要清空购物车吗？")) {
+    saveCart([]);
+    renderCart();
+  }
+}
+
+async function submitOrder() {
+  const cart = getCart();
+  if (!cart || cart.length === 0) {
+    alert("购物车为空，无法提交！");
+    return;
+  }
+
+  const boothId = document.getElementById('targetBoothSelect').value;
+
+  try {
+    const res = await apiRequest('/customer/checkout', 'POST', {
+      items: cart,
+      booth_id: boothId ? parseInt(boothId) : null
+    });
+
+    // 成功后清空购物车并弹出电子凭证
+    saveCart([]);
+    renderCart();
+
+    const d = res.data;
+    document.getElementById('resPickupCode').innerText = d.pickup_code;
+    document.getElementById('resTime').innerText = d.order_time;
+    document.getElementById('resTotal').innerText = `$${d.total_amount.toFixed(2)}`;
+    showModal('orderSuccessModal');
+  } catch (err) {
+    alert('提交订单失败: ' + err.message);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', renderCart);
+</script>
+{% endblock %}

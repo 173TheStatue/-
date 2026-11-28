@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}运营驾驶舱 - Foxcore Retail{% endblock %}
+{% block page_title %}运营数据驾驶舱 (Dashboard){% endblock %}
+
+{% block header_actions %}
+  {% if admin_user and admin_user.role == 'Staff' %}
+    <a href="/pos" class="btn btn-primary">现场开单 POS</a>
+    <a href="/ledger" class="btn btn-outline">查验当班流水</a>
+  {% elif admin_user and admin_user.role == 'Manager' %}
+    <a href="/analytics" class="btn btn-primary">7大场景商品交叉分析</a>
+    <a href="/settlement" class="btn btn-outline">展后结算核算</a>
+  {% else %}
+    <a href="/pos" class="btn btn-primary">现场开单 POS</a>
+    <a href="/shifts" class="btn btn-outline">智能排班</a>
+    <a href="/settlement" class="btn btn-outline">展后核算</a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<!-- 角色定制欢迎与权限职责看板 (方案 C: Bootstrap 3 Well 经典内阴影凹陷块) -->
+{% if admin_user %}
+<div class="well" style="margin-bottom: 22px; padding: 16px 20px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+    <div>
+      <h3 style="margin:0 0 6px 0; font-size:15px; color:#333333; font-weight:700;">
+        欢迎您，{{ admin_user.full_name }}
+        {% if admin_user.role == 'Admin' %}
+          <span class="label label-danger">运营总控 · Admin</span>
+        {% elif admin_user.role == 'Manager' %}
+          <span class="label label-success">商务合伙人 · Manager</span>
+        {% else %}
+          <span class="label label-info">现场销售顾问 · Staff</span>
+        {% endif %}
+      </h3>
+      <p style="margin:0; font-size:13px; color:#555555; line-height: 1.6; max-width: 780px;">
+        {% if admin_user.role == 'Admin' %}
+          <strong>【全局总控职责】</strong> 您拥有全盘展会规划、智能排班冲突自动校验、商品底价红线配置及展后全链路对账锁定的最高运营权限。
+        {% elif admin_user.role == 'Manager' %}
+          <strong>【商业决策与核算职责】</strong> 您负责宏观选品投资与商务展位竞标，重点聚焦于 <strong>7大场景商品交叉分析</strong> 与 <strong>展后财务收益及利润分红核对</strong>，把控业务经营效能。
+        {% else %}
+          <strong>【一线开单与确权职责】</strong> 您负责现场快速收银开单（系统事前自动拦截破价），并可即时查验个人当班销售业绩与提成台账，保障提成权益明晰。
+        {% endif %}
+      </p>
+    </div>
+    <div style="display:flex; gap:8px;">
+      {% if admin_user.role == 'Staff' %}
+        <a href="/pos" class="btn btn-primary btn-sm">现场开单 POS</a>
+        <a href="/ledger" class="btn btn-outline btn-sm">查看我的流水</a>
+      {% elif admin_user.role == 'Manager' %}
+        <a href="/analytics" class="btn btn-primary btn-sm">进入 7大场景BI分析</a>
+        <a href="/settlement" class="btn btn-outline btn-sm">展后财务核算</a>
+      {% else %}
+        <a href="/pos" class="btn btn-primary btn-sm">现场开单 POS</a>
+        <a href="/shifts" class="btn btn-outline btn-sm">智能排班</a>
+        <a href="/settlement" class="btn btn-outline btn-sm">展后核算</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- 核心业务量化总览 (方案 D: 表格式汇总 + 内嵌进度条) -->
+<div class="card" style="margin-bottom: 24px;">
+  <div class="card-header">
+    <span class="card-title">经营总览 (Business Performance Overview)</span>
+    <span style="font-size:11.5px; color:#777777;">数据口径：实时汇总 · 购销定价红线全量生效</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="data-table stat-table">
+        <thead>
+          <tr>
+            <th style="width:260px;">指标</th>
+            <th class="money" style="width:170px;">数值</th>
+            <th style="width:200px;">构成</th>
+            <th>说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="font-weight:600;">累计总销售额 <span style="color:#777777; font-size:11px; font-weight:normal;">Revenue</span></td>
+            <td class="money" style="font-weight:700; color:#333333;">${{ "%.2f"|format(kpis.total_revenue) }}</td>
+            <td><div class="progress-bar-container"><i class="bar-blue" style="width:100%;"></i></div></td>
+            <td><span style="color:#777777; font-size:12px;">{{ kpis.total_units_sold }} 件商品 / {{ kpis.total_sales_records }} 笔销售流水</span></td>
+          </tr>
+          <tr>
+            <td style="font-weight:600;">累计毛利总额 <span style="color:#777777; font-size:11px; font-weight:normal;">Gross Profit</span></td>
+            <td class="money" style="font-weight:700; color:#333333;">${{ "%.2f"|format(kpis.total_gross_profit) }}</td>
+            <td><div class="progress-bar-container"><i class="bar-green" style="width:{{ kpis.gross_margin_pct }}%;"></i></div></td>
+            <td><span style="color:#777777; font-size:12px;">采购总成本: ${{ "%.2f"|format(kpis.total_cogs) }} (毛利率 {{ kpis.gross_margin_pct }}%)</span></td>
+          </tr>
+          <tr>
+            <td style="font-weight:600;">综合毛利率 <span style="color:#777777; font-size:11px; font-weight:normal;">Gross Margin</span></td>
+            <td class="money" style="font-weight:700; color:#333333;">{{ kpis.gross_margin_pct }}%</td>
+            <td><div class="progress-bar-container"><i class="bar-amber" style="width:{{ kpis.gross_margin_pct }}%;"></i></div></td>
+            <td><span style="color:#777777; font-size:12px;">BR-01 底线控价保护全面生效，杜绝违规低价</span></td>
+          </tr>
+          <tr>
+            <td style="font-weight:600;">展会活动与排班规模 <span style="color:#777777; font-size:11px; font-weight:normal;">Operations</span></td>
+            <td class="money" style="font-weight:700; color:#333333;">{{ kpis.total_events }} 场</td>
+            <td><div class="progress-bar-container"><i class="bar-gray" style="width:100%;"></i></div></td>
+            <td><span style="color:#777777; font-size:12px;">{{ kpis.total_salespersons }} 位顾问 · {{ kpis.total_shifts }} 班次 · {{ kpis.total_booths }} 展位</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div style="padding: 8px 18px; background: #f9f9f9; border-top: 1px solid var(--border); font-size: 11.5px; color: #777777;">
+    数据来源：班次流水（SalesRecord）· 已审计锁定与进行中流水均已实时计入
+  </div>
+</div>
+
+<div class="dashboard-grid" style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
+  <!-- 近期展会与对账状态卡片 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">展会活动与结算状态总览</span>
+      <a href="/events" class="btn btn-sm btn-outline">查看全部</a>
+    </div>
+    <div class="card-body" style="padding: 0;">
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>展会名称</th>
+              <th>场景类型</th>
+              <th style="white-space: nowrap;">举办周期</th>
+              <th>承办场馆</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ev in events[:6] %}
+            <tr>
+              <td style="font-weight: 600;">{{ ev.name }}</td>
+              <td><span class="badge" style="background:linear-gradient(180deg, #d9edf7 0%, #bce8f1 100%); color:#31708f; border-color:#bce8f1;">{{ ev.event_type }}</span></td>
+              <td style="white-space: nowrap;">{{ ev.start_date }} ~ {{ ev.end_date }}</td>
+              <td>{{ ev.venue_name }}</td>
+              <td>
+                <span class="badge badge-{{ ev.status|lower }}">{{ ev.status }}</span>
+              </td>
+              <td>
+                <a href="/settlement?event_id={{ ev.event_id }}" class="btn btn-sm btn-outline">财务核算</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 业务快捷操作指引卡片 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">角色业务入口快捷导航</span>
+    </div>
+    <div class="card-body">
+      <div style="display: flex; flex-direction: column; gap: 14px;">
+        <div style="padding: 14px; border: 1px solid #dddddd; border-radius: 4px; background: #f9f9f9; box-shadow: inset 0 1px 0 #ffffff;">
+          <h4 style="font-size: 0.92rem; color: #333333; font-weight: 700; margin-bottom: 4px;">现场销售顾问</h4>
+          <p style="font-size: 0.8rem; color: #777777; margin-bottom: 10px; line-height: 1.5;">进行现场商品快速开单，事前验价拦截与个人班次流水查验。</p>
+          <div style="display: flex; gap: 8px;">
+            <a href="/pos" class="btn btn-sm btn-primary">现场开单 POS</a>
+            <a href="/ledger" class="btn btn-sm btn-outline">个人流水</a>
+          </div>
+        </div>
+
+        <div style="padding: 14px; border: 1px solid #dddddd; border-radius: 4px; background: #f9f9f9; box-shadow: inset 0 1px 0 #ffffff;">
+          <h4 style="font-size: 0.92rem; color: #333333; font-weight: 700; margin-bottom: 4px;">运营主管 Mitchell</h4>
+          <p style="font-size: 0.8rem; color: #777777; margin-bottom: 10px; line-height: 1.5;">多展会排班派工与互斥检测，展后 15 分钟一键聚合对账与审计锁定。</p>
+          <div style="display: flex; gap: 8px;">
+            <a href="/shifts" class="btn btn-sm btn-outline">排班调度</a>
+            <a href="/settlement" class="btn btn-sm btn-success">展后对账锁定</a>
+          </div>
+        </div>
+
+        <div style="padding: 14px; border: 1px solid #dddddd; border-radius: 4px; background: #f9f9f9; box-shadow: inset 0 1px 0 #ffffff;">
+          <h4 style="font-size: 0.92rem; color: #333333; font-weight: 700; margin-bottom: 4px;">商务合伙人 Liam</h4>
+          <p style="font-size: 0.8rem; color: #777777; margin-bottom: 10px; line-height: 1.5;">7 大展会场景与商品品类交叉效能多维分析，指导下季度展位竞标与选品。</p>
+          <div>
+            <a href="/analytics" class="btn btn-sm btn-outline">多维交叉透视</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 最新现场销售成交流水 -->
+<div class="card" style="margin-top: 24px;">
+  <div class="card-header">
+    <span class="card-title">最新现场销售成交流水（最近 10 笔明细）</span>
+    <span style="font-size: 0.8rem; color: #777777;">实时双时间戳审计留痕</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>流水号</th>
+            <th style="white-space: nowrap;">成交时间</th>
+            <th>展会与展位</th>
+            <th>销售顾问</th>
+            <th>商品品名</th>
+            <th style="text-align: center;">售出数量</th>
+            <th class="money">实际成交单价</th>
+            <th class="money">成交小计</th>
+            <th class="money">毛利贡献</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in recent_sales %}
+          <tr>
+            <td><code>#{{ s.sale_id }}</code></td>
+            <td style="white-space: nowrap;">{{ (s.sale_time|string)[:19].replace('T', ' ') }}</td>
+            <td>{{ s.event_name }} ({{ s.booth_location }})</td>
+            <td>{{ s.salesperson_name }}</td>
+            <td style="font-weight: 600;">{{ s.product_name }}</td>
+            <td style="text-align: center;">{{ s.quantity }} 件</td>
+            <td class="money">${{ "%.2f"|format(s.actual_selling_price) }}</td>
+            <td class="money" style="font-weight: 700; color: #333333;">${{ "%.2f"|format(s.subtotal) }}</td>
+            <td class="money" style="color: #3c763d; font-weight:600;">+${{ "%.2f"|format(s.gross_profit) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div style="padding: 8px 18px; background: #f9f9f9; border-top: 1px solid var(--border); font-size: 11.5px; color: #777777;">
+    流水数据实时同步自 POS 极速开单终端与客户商城在线下单自提
+  </div>
+</div>
+{% endblock %}

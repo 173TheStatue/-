@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>注册客户账号 - Foxcore Retail 商城</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=20261118_m1">
+  <script src="/static/js/main.js"></script>
+  <style>
+    body {
+      background: 
+        linear-gradient(135deg, rgba(20, 83, 45, 0.72) 0%, rgba(15, 23, 42, 0.7) 100%),
+        url('/static/img/portal_bg.jpg') center / cover no-repeat fixed;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .register-box {
+      background: rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-top: 1px solid rgba(255, 255, 255, 0.65);
+      width: 100%;
+      max-width: 520px;
+      padding: 34px 30px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+    @media (max-width: 768px) {
+      body {
+        padding: 16px 12px;
+      }
+      .register-box {
+        padding: 22px 18px;
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="register-box">
+    <div style="text-align: center; margin-bottom: 24px;">
+      <h2 style="font-size: 1.55rem; color: #ffffff; font-weight: 700; letter-spacing: -0.3px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);">注册客户新账号</h2>
+      <p style="font-size: 0.86rem; color: rgba(255, 255, 255, 0.88); margin-top: 6px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);">
+        注册后可在线选购快闪商品、展会现场极速核销并永久保存电子收据
+      </p>
+    </div>
+
+    {% if error %}
+    <div class="alert alert-danger" style="font-size: 0.85rem; padding: 10px 14px; background: rgba(220, 38, 38, 0.3); border: 1px solid rgba(239, 68, 68, 0.6); color: #f2dede;">
+      {{ error }}
+    </div>
+    {% endif %}
+
+    <form method="post" action="/customer/register">
+      <div class="form-grid">
+        <div class="form-group">
+          <label style="color: #ffffff; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,0.4);">客户账号 *</label>
+          <input type="text" class="form-control" name="username" required value="{{ username or '' }}" placeholder="英文字母或数字" autofocus style="background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(255, 255, 255, 0.5); color: #333333;">
+        </div>
+        <div class="form-group">
+          <label style="color: #ffffff; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,0.4);">登录密码 *</label>
+          <input type="password" class="form-control" name="password" required placeholder="至少 6 位字符" style="background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(255, 255, 255, 0.5); color: #333333;">
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label style="color: #ffffff; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,0.4);">真实姓名 *</label>
+          <input type="text" class="form-control" name="full_name" required value="{{ full_name or '' }}" placeholder="如 David Wang" style="background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(255, 255, 255, 0.5); color: #333333;">
+        </div>
+        <div class="form-group">
+          <label style="color: #ffffff; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,0.4);">联系电话 *</label>
+          <input type="text" class="form-control" name="phone" required value="{{ phone or '' }}" placeholder="用于现场自提核销" style="background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(255, 255, 255, 0.5); color: #333333;">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label style="color: #ffffff; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,0.4);">电子邮箱</label>
+        <input type="email" class="form-control" name="email" value="{{ email or '' }}" placeholder="接收电子出单发票 (可选)" style="background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(255, 255, 255, 0.5); color: #333333;">
+      </div>
+
+      <div class="form-group">
+        <label style="color: #ffffff; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,0.4);">收件与常住地址</label>
+        <input type="text" class="form-control" name="address" value="{{ address or '' }}" placeholder="如 Toronto, ON (可选)" style="background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(255, 255, 255, 0.5); color: #333333;">
+      </div>
+
+      <button type="submit" class="btn btn-success" style="width: 100%; padding: 11px; font-size: 0.98rem; margin-top: 10px; border-radius: 4px;">
+        立即注册并登录
+      </button>
+    </form>
+
+    <div style="text-align: center; margin-top: 20px; font-size: 0.85rem;">
+      <span style="color: rgba(255, 255, 255, 0.85);">已有客户账号？</span>
+      <a href="/customer/login" style="color: #86efac; font-weight: 600; text-decoration: none;">直接登录</a>
+    </div>
+  </div>
+</body>
+</html>

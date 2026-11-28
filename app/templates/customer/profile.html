@@ -1,0 +1,73 @@
+{% extends "customer/base_customer.html" %}
+
+{% block title %}客户个人中心 - Foxcore Retail{% endblock %}
+
+{% block content %}
+{% set active_tab = 'profile' %}
+
+<div style="max-width: 600px; margin: 0 auto;">
+  <div style="margin-bottom: 24px; text-align: center;">
+    <h1 style="font-size: 1.6rem; color: #333333; font-weight: 700; letter-spacing: -0.3px;">客户个人中心</h1>
+    <p style="font-size: 0.88rem; color: #777777; margin-top: 4px;">
+      维护您的自提提货人信息与通知联系方式
+    </p>
+  </div>
+
+  {% if message %}
+  <div class="alert alert-success" style="padding: 10px 14px;">
+    {{ message }}
+  </div>
+  {% endif %}
+
+  {% if error %}
+  <div class="alert alert-danger" style="padding: 10px 14px;">
+    {{ error }}
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">基本信息与联系方式</span>
+      <span class="badge" style="background:linear-gradient(180deg, #dff0d8 0%, #d6e9c6 100%); color:#449d44; border-color:#86efac;">账号正常</span>
+    </div>
+    <div class="card-body">
+      <form method="post" action="/customer/profile">
+        <div class="form-group">
+          <label>客户账号 (Username)</label>
+          <input type="text" class="form-control" value="{{ customer_user.username }}" disabled style="background:#f5f5f5; cursor:not-allowed;">
+          <small style="color:#777777; font-size:0.75rem;">注册账号不可更改</small>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>真实姓名 (Full Name) *</label>
+            <input type="text" class="form-control" name="full_name" value="{{ customer_user.full_name }}" required>
+          </div>
+          <div class="form-group">
+            <label>联系电话 (Phone) *</label>
+            <input type="text" class="form-control" name="phone" value="{{ customer_user.phone }}" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>电子邮箱 (Email)</label>
+          <input type="email" class="form-control" name="email" value="{{ customer_user.email or '' }}">
+        </div>
+
+        <div class="form-group">
+          <label>常用送达/账单地址 (Address)</label>
+          <input type="text" class="form-control" name="address" value="{{ customer_user.address or '' }}">
+        </div>
+
+        <button type="submit" class="btn btn-success" style="width: 100%; justify-content: center; padding: 11px; font-size: 0.95rem; margin-top:6px;">
+          保存个人资料变更
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div style="text-align: center; margin-top: 24px;">
+    <a href="/customer/orders" class="btn btn-outline">查看我的全部订单</a>
+  </div>
+</div>
+{% endblock %}

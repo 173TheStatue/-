@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>客户登录 - Foxcore Retail 商城</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=20261118_m1">
+  <script src="/static/js/main.js"></script>
+  <style>
+    body {
+      background: 
+        linear-gradient(135deg, rgba(20, 83, 45, 0.72) 0%, rgba(15, 23, 42, 0.7) 100%),
+        url('/static/img/portal_bg.jpg') center / cover no-repeat fixed;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .login-box {
+      background: rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-top: 1px solid rgba(255, 255, 255, 0.65);
+      width: 100%;
+      max-width: 430px;
+      padding: 34px 30px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+    @media (max-width: 768px) {
+      body {
+        padding: 16px 12px;
+      }
+      .login-box {
+        padding: 24px 18px;
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="login-box">
+    <div style="text-align: center; margin-bottom: 26px;">
+      <h2 style="font-size: 1.55rem; color: #ffffff; font-weight: 700; letter-spacing: -0.3px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);">客户选购商城登录</h2>
+      <p style="font-size: 0.86rem; color: rgba(255, 255, 255, 0.88); margin-top: 6px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);">
+        查询巡回快闪展会、现场自提与个人电子订单凭证
+      </p>
+    </div>
+
+    {% if error %}
+    <div class="alert alert-danger" style="font-size: 0.85rem; padding: 10px 14px; background: rgba(220, 38, 38, 0.3); border: 1px solid rgba(239, 68, 68, 0.6); color: #f2dede;">
+      {{ error }}
+    </div>
+    {% endif %}
+
+    <form method="post" action="/customer/login">
+      <input type="hidden" name="next" value="{{ next }}">
+
+      <div class="form-group">
+        <label style="color: #ffffff; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,0.4);">客户账号 *</label>
+        <input type="text" class="form-control" name="username" required value="{{ username or '' }}" placeholder="请输入您的客户账号" autofocus style="background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(255, 255, 255, 0.5); color: #333333;">
+      </div>
+
+      <div class="form-group">
+        <label style="color: #ffffff; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,0.4);">登录密码 *</label>
+        <input type="password" class="form-control" name="password" required placeholder="请输入登录密码" style="background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(255, 255, 255, 0.5); color: #333333;">
+      </div>
+
+      <button type="submit" class="btn btn-success" style="width: 100%; padding: 10px; font-size: 0.95rem; margin-top: 10px; border-radius: 4px;">
+        登录商城
+      </button>
+    </form>
+
+    <div style="text-align: center; margin-top: 18px;">
+      <span style="font-size: 0.85rem; color: rgba(255, 255, 255, 0.8);">还没有账号？</span>
+      <a href="/customer/register" style="color: #86efac; font-weight: 600; font-size: 0.85rem; text-decoration: none;">立即免费注册新客户</a>
+    </div>
+
+    <div style="margin-top: 20px; padding: 12px 14px; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 4px; font-size: 0.8rem; color: rgba(255, 255, 255, 0.9); line-height: 1.6;">
+      <strong style="color: #ffffff;">已有客户演示账号：</strong><br>
+      • 客户 Alice: <code style="background: rgba(255,255,255,0.85); color:#333333; padding: 1px 5px; border-radius: 3px;">alice</code> / <code style="background: rgba(255,255,255,0.85); color:#333333; padding: 1px 5px; border-radius: 3px;">alice123</code><br>
+      • 客户 Bob: <code style="background: rgba(255,255,255,0.85); color:#333333; padding: 1px 5px; border-radius: 3px;">bob</code> / <code style="background: rgba(255,255,255,0.85); color:#333333; padding: 1px 5px; border-radius: 3px;">bob123</code><br>
+      • 客户 David: <code style="background: rgba(255,255,255,0.85); color:#333333; padding: 1px 5px; border-radius: 3px;">customer1</code> / <code style="background: rgba(255,255,255,0.85); color:#333333; padding: 1px 5px; border-radius: 3px;">123456</code>
+    </div>
+
+    <div style="text-align: center; margin-top: 20px; font-size: 0.85rem;">
+      <a href="/portal" style="color: rgba(255, 255, 255, 0.85); text-decoration: none;">返回门户选择</a>
+      &nbsp;|&nbsp;
+      <a href="/admin/login" style="color: #93c5fd; text-decoration: none; font-weight: 600;">切换为管理人员登录</a>
+    </div>
+  </div>
+</body>
+</html>

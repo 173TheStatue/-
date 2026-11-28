@@ -1,0 +1,171 @@
+{% extends "customer/base_customer.html" %}
+
+{% block title %}我的订单与电子小票 - Foxcore Retail{% endblock %}
+
+{% block content %}
+{% set active_tab = 'orders' %}
+
+<div style="margin-bottom: 24px;">
+  <h1 style="font-size: 1.55rem; color: #333333; font-weight: 700; letter-spacing: -0.3px;">我的订单与电子小票</h1>
+  <p style="font-size: 0.88rem; color: #777777; margin-top: 4px;">
+    实时查验您在历届快闪展会现场购买的全部订单事实、时间戳与官方核验收据
+  </p>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">历史购买明细清单（共 {{ orders|length }} 条记录）</span>
+    <span class="label label-success" style="margin-left: 8px;">电子小票永久存证</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>电子流水号</th>
+            <th style="white-space: nowrap;">购买时间</th>
+            <th>商品品名</th>
+            <th style="text-align: center;">数量</th>
+            <th class="money">成交单价</th>
+            <th class="money">实付小计</th>
+            <th>出摊展会与物理展位</th>
+            <th>承办场馆</th>
+            <th>服务顾问</th>
+            <th>状态</th>
+            <th style="text-align: center;">电子收据凭单</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if orders %}
+            {% for o in orders %}
+            <tr>
+              <td><code>#{{ o.sale_id }}</code></td>
+              <td style="white-space: nowrap;">{{ (o.sale_time|string)[:16].replace('T', ' ') }}</td>
+              <td style="font-weight: 600; color: #333333;">{{ o.product_name }}</td>
+              <td style="text-align: center;">{{ o.quantity }} 件</td>
+              <td class="money">${{ "%.2f"|format(o.actual_selling_price) }}</td>
+              <td class="money" style="font-weight: 700; color: #333333; font-size: 0.95rem;">${{ "%.2f"|format(o.subtotal) }}</td>
+              <td>
+                <div style="font-weight: 600;">{{ o.event_name }}</div>
+                <span class="badge" style="background:linear-gradient(180deg, #d9edf7 0%, #bce8f1 100%); color:#31708f; font-size:0.75rem; border-color:#bce8f1;">展位: {{ o.booth_location }}</span>
+              </td>
+              <td>
+                <div style="font-size: 0.82rem; color: #444444;">{{ o.venue_name }}</div>
+                <div style="font-size: 0.75rem; color: #777777;">{{ o.venue_address }}</div>
+              </td>
+              <td>{{ o.salesperson_name }}</td>
+              <td>
+                <span class="badge" style="background:#dff0d8; color:#3c763d; font-weight:700; border:1px solid #4cae4c;">已出单</span>
+              </td>
+              <td style="text-align: center;">
+                <button class="btn btn-sm btn-outline" onclick='viewReceipt({{ o|tojson }})'>
+                  查看小票
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="11" style="text-align: center; padding: 48px; color: #777777;">
+                您目前还没有在 Foxcore 产生购买记录。<br>
+                <a href="/customer/products" class="btn btn-sm btn-success" style="margin-top: 12px;">去选购第一件商品</a>
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div style="padding: 9px 18px; background: #f9f9f9; border-top: 1px solid var(--border); font-size: 11.5px; color: #777777;">
+    凭证说明：电子订单与小票记录已在 SQL Server 物理存储，支持作为现场自提与消费售后确权凭据
+  </div>
+</div>
+
+<!-- 电子小票凭单模态弹窗 -->
+<div class="modal-overlay" id="receiptModal">
+  <div class="modal-content" style="max-width: 480px; padding: 0; border-radius: 4px; overflow: hidden;">
+    <div class="modal-header" style="background: linear-gradient(180deg, #fcfcfc 0%, #f0f0f0 100%); border-bottom: 1px solid #dddddd; padding: 14px 18px;">
+      <span class="card-title" style="font-size: 1rem; color: #333333; font-weight: 700;">
+        Foxcore Retail 现场电子小票凭证
+      </span>
+      <button class="modal-close" onclick="closeReceiptModal()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding: 20px;">
+      <div style="text-align: center; border-bottom: 1px dashed #dddddd; padding-bottom: 14px; margin-bottom: 16px;">
+        <h4 style="font-size: 1.15rem; color: #333333; margin-bottom: 4px;" id="mEventName"></h4>
+        <p style="font-size: 0.8rem; color: #777777;" id="mVenueInfo"></p>
+        <div style="background: #f9f9f9; border: 1px solid #dddddd; border-radius: 4px; padding: 10px; margin-top: 10px; display: inline-block;">
+          <div style="font-size: 0.72rem; color: #777777; text-transform: uppercase; letter-spacing: 0.5px;">现场核销凭证码</div>
+          <div style="font-size: 1.3rem; font-weight: 700; color: #337ab7; letter-spacing: 1px; font-variant-numeric: tabular-nums;" id="mPickupCode"></div>
+        </div>
+      </div>
+
+      <div style="font-size: 0.86rem; line-height: 1.8; color: #444444;">
+        <div style="display: flex; justify-content: space-between;">
+          <span style="color: #777777;">流水编号:</span>
+          <strong id="mSaleId"></strong>
+        </div>
+        <div style="display: flex; justify-content: space-between;">
+          <span style="color: #777777;">交易时间:</span>
+          <span id="mSaleTime"></span>
+        </div>
+        <div style="display: flex; justify-content: space-between;">
+          <span style="color: #777777;">出摊展位:</span>
+          <strong id="mBoothLocation"></strong>
+        </div>
+        <div style="display: flex; justify-content: space-between;">
+          <span style="color: #777777;">经手销售顾问:</span>
+          <span id="mSalesperson"></span>
+        </div>
+        <div style="border-top: 1px dashed #dddddd; margin: 10px 0; padding-top: 10px;">
+          <div style="display: flex; justify-content: space-between; font-weight: 600;">
+            <span id="mProdName"></span>
+            <span id="mProdQty"></span>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 0.82rem; color: #777777;">
+            <span>成交单价: <span id="mUnitPrice"></span></span>
+          </div>
+        </div>
+        <div style="border-top: 1px solid #dddddd; padding-top: 8px; display: flex; justify-content: space-between; align-items: baseline;">
+          <span style="font-weight: 700; font-size: 1rem; color: #333333;">实付金额总计:</span>
+          <span style="font-size: 1.4rem; font-weight: 700; color: #3c763d;" id="mSubtotal"></span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer" style="background: #f9f9f9; border-top: 1px solid #dddddd; padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;">
+      <button class="btn btn-outline btn-sm" onclick="window.print()">打印收据小票</button>
+      <button class="btn btn-primary btn-sm" onclick="closeReceiptModal()">关闭</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function viewReceipt(order) {
+  document.getElementById('mEventName').innerText = order.event_name;
+  document.getElementById('mVenueInfo').innerText = `${order.venue_name} · ${order.venue_address}`;
+  document.getElementById('mPickupCode').innerText = `FOX-${order.sale_id.toString().padStart(6, '0')}`;
+  document.getElementById('mSaleId').innerText = `#${order.sale_id}`;
+  document.getElementById('mSaleTime').innerText = (order.sale_time || '').replace('T', ' ').slice(0, 19);
+  document.getElementById('mBoothLocation').innerText = order.booth_location;
+  document.getElementById('mSalesperson').innerText = order.salesperson_name;
+  document.getElementById('mProdName').innerText = order.product_name;
+  document.getElementById('mProdQty').innerText = `× ${order.quantity} 件`;
+  document.getElementById('mUnitPrice').innerText = `$${Number(order.actual_selling_price).toFixed(2)}`;
+  document.getElementById('mSubtotal').innerText = `$${Number(order.subtotal).toFixed(2)}`;
+
+  document.getElementById('receiptModal').classList.add('active');
+}
+
+function closeReceiptModal() {
+  document.getElementById('receiptModal').classList.remove('active');
+}
+
+document.getElementById('receiptModal').addEventListener('click', function(e) {
+  if (e.target === this) {
+    closeReceiptModal();
+  }
+});
+</script>
+{% endblock %}

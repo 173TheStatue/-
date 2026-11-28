@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block title %}销售顾问团队 - Foxcore Retail{% endblock %}
+{% block page_title %}销售顾问团队与提成率配置 (Salesperson){% endblock %}
+
+{% block header_actions %}
+  <button class="btn btn-primary" onclick="openAddRepModal()">+ 新增销售顾问</button>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">销售团队人员档案（已核准 {{ salespersons|length }} 名销售顾问）</span>
+    <span style="font-size: 0.8rem; color: #777777;">
+      核准提成率作为展后核算与顾问流水对账的计算基准
+    </span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>顾问编号</th>
+            <th>姓名</th>
+            <th>联系电话</th>
+            <th>核准提成率</th>
+            <th>已出勤班次数</th>
+            <th>居住区域/地址</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sp in salespersons %}
+          <tr>
+            <td><code>#{{ sp.salesperson_id }}</code></td>
+            <td style="font-weight: 600; font-size: 0.95rem;">{{ sp.first_name }} {{ sp.last_name }}</td>
+            <td>{{ sp.phone or '未登记' }}</td>
+            <td>
+              <span class="badge" style="background:#fef3c7; color:#92400e; font-size:0.85rem; font-weight:700; border:1px solid #fcd34d;">
+                {{ sp.commission_pct }}%
+              </span>
+            </td>
+            <td style="color:#555555; font-weight: 500;">
+              {{ sp.shift_count }} 班次
+            </td>
+            <td style="font-size: 0.82rem; color:#777777;">{{ sp.address or '未登记' }}</td>
+            <td>
+              <div style="display: flex; gap: 6px;">
+                <button class="btn btn-sm btn-outline" onclick='openEditRepModal({{ sp|tojson }})'>编辑</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteSalesperson({{ sp.salesperson_id }}, '{{ sp.first_name }} {{ sp.last_name }}')">删除</button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div style="padding: 9px 18px; background: #f9f9f9; border-top: 1px solid var(--border); font-size: 11.5px; color: #777777;">
+    统计口径：共登记 {{ salespersons|length }} 位销售顾问 · 提成率严格依据合同基准核准
+  </div>
+</div>
+
+<!-- 新增/编辑销售顾问模态弹窗 -->
+<div class="modal-overlay" id="repModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 style="font-size: 1.15rem; font-weight:700;" id="repModalTitle">新增销售顾问档案</h3>
+      <button class="modal-close" onclick="closeModal('repModal')">&times;</button>
+    </div>
+    <form id="repForm" onsubmit="submitRep(event)">
+      <input type="hidden" id="sp_id" value="">
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>名 (First Name) *</label>
+            <input type="text" class="form-control" id="sp_first" required placeholder="如 Emily">
+          </div>
+          <div class="form-group">
+            <label>姓 (Last Name) *</label>
+            <input type="text" class="form-control" id="sp_last" required placeholder="如 Chen">
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>联系电话 *</label>
+            <input type="text" class="form-control" id="sp_phone" required placeholder="如 416-555-0101">
+          </div>
+          <div class="form-group">
+            <label>核准基准提成率 (0.00 ~ 1.00) *</label>
+            <input type="number" step="0.0001" min="0" max="1" class="form-control" id="sp_rate" required value="0.1000">
+            <small style="color:#777777; font-size:0.75rem;">默认 0.1000 即 10.00% 提成</small>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>住址 / 区域</label>
+          <input type="text" class="form-control" id="sp_address" placeholder="如 Toronto, ON">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('repModal')">取消</button>
+        <button type="submit" class="btn btn-primary" id="saveRepBtn">确认保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openAddRepModal() {
+  document.getElementById('repModalTitle').innerText = '新增销售顾问档案';
+  document.getElementById('sp_id').value = '';
+  document.getElementById('sp_first').value = '';
+  document.getElementById('sp_last').value = '';
+  document.getElementById('sp_phone').value = '';
+  document.getElementById('sp_rate').value = '0.1000';
+  document.getElementById('sp_address').value = '';
+  showModal('repModal');
+}
+
+function openEditRepModal(sp) {
+  document.getElementById('repModalTitle').innerText = '编辑销售顾问档案';
+  document.getElementById('sp_id').value = sp.salesperson_id;
+  document.getElementById('sp_first').value = sp.first_name || '';
+  document.getElementById('sp_last').value = sp.last_name || '';
+  document.getElementById('sp_phone').value = sp.phone || '';
+  document.getElementById('sp_rate').value = sp.commission_rate;
+  document.getElementById('sp_address').value = sp.address || '';
+  showModal('repModal');
+}
+
+async function submitRep(e) {
+  e.preventDefault();
+  const rate = parseFloat(document.getElementById('sp_rate').value);
+  if (isNaN(rate) || rate < 0 || rate > 1) {
+    alert("核准提成率必须介于 0.00 与 1.00 之间！");
+    return;
+  }
+  const id = document.getElementById('sp_id').value;
+  const body = {
+    first_name: document.getElementById('sp_first').value.trim(),
+    last_name: document.getElementById('sp_last').value.trim(),
+    phone: document.getElementById('sp_phone').value.trim(),
+    commission_rate: rate,
+    address: document.getElementById('sp_address').value.trim()
+  };
+  try {
+    const url = id ? `/api/master/salespersons/${id}` : '/api/master/salespersons';
+    const method = id ? 'PUT' : 'POST';
+    const res = await apiRequest(url, method, body);
+    alert(res.message);
+    location.reload();
+  } catch (err) {
+    alert('保存失败: ' + err.message);
+  }
+}
+
+async function deleteSalesperson(id, name) {
+  if (!confirm(`确定要删除销售顾问 "${name}" 吗？如果已有排班记录将无法删除。`)) return;
+  try {
+    const res = await apiRequest(`/api/master/salespersons/${id}`, 'DELETE');
+    alert(res.message);
+    location.reload();
+  } catch (err) {
+    alert('删除失败: ' + err.message);
+  }
+}
+</script>
+{% endblock %}

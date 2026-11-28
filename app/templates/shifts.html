@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+
+{% block title %}排班调度 - Foxcore Retail{% endblock %}
+{% block page_title %}展位排班派工调度{% endblock %}
+
+{% block header_actions %}
+  <button class="btn btn-primary" onclick="showModal('dispatchShiftModal')">+ 调度新班次 (派工)</button>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header" style="flex-wrap: wrap; gap: 12px;">
+    <div>
+      <span class="card-title">工作班次调度总览表（共 {{ shifts|length }} 班次）</span>
+      <span class="label label-success" style="margin-left:8px;">时空互斥校验已开启</span>
+    </div>
+    <!-- 快捷筛选工具条 -->
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <select class="form-control" id="filterEvent" style="width:auto; padding:4px 8px; font-size:0.82rem;" onchange="applyFilters()">
+        <option value="">全部展会</option>
+        {% for ev in events %}
+        <option value="{{ ev.name }}">{{ ev.name }}</option>
+        {% endfor %}
+      </select>
+      <select class="form-control" id="filterRep" style="width:auto; padding:4px 8px; font-size:0.82rem;" onchange="applyFilters()">
+        <option value="">全部顾问</option>
+        {% for sp in salespersons %}
+        <option value="{{ sp.first_name }} {{ sp.last_name }}">{{ sp.first_name }} {{ sp.last_name }}</option>
+        {% endfor %}
+      </select>
+      <select class="form-control" id="filterStatus" style="width:auto; padding:4px 8px; font-size:0.82rem;" onchange="applyFilters()">
+        <option value="">全部状态</option>
+        <option value="Assigned">Assigned (已派工)</option>
+        <option value="Active">Active (已开档)</option>
+        <option value="Closed">Closed (已收档)</option>
+        <option value="Audited">Audited (已审计)</option>
+      </select>
+    </div>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="data-table" id="shiftsTable">
+        <thead>
+          <tr>
+            <th>班次编号</th>
+            <th style="white-space: nowrap;">排班日期</th>
+            <th style="white-space: nowrap;">时间时段</th>
+            <th>展会活动</th>
+            <th>物理展位</th>
+            <th>派驻销售顾问</th>
+            <th style="text-align: center;">成交流水</th>
+            <th class="money">销售总额</th>
+            <th>状态</th>
+            <th>状态流转与操作</th>
+          </tr>
+        </thead>
+        <tbody id="shiftsTbody">
+          {% for sh in shifts %}
+          <tr data-event="{{ sh.event_name }}" data-rep="{{ sh.salesperson_name }}" data-status="{{ sh.status }}">
+            <td><code>#{{ sh.shift_id }}</code></td>
+            <td style="font-weight: 600; white-space: nowrap;">{{ sh.shift_date }}</td>
+            <td style="white-space: nowrap;">{{ (sh.start_time|string)[:5] }}–{{ (sh.end_time|string)[:5] }}</td>
+            <td>{{ sh.event_name }}</td>
+            <td style="font-weight: 600; color:#337ab7;">{{ sh.booth_location }}</td>
+            <td>{{ sh.salesperson_name }}</td>
+            <td style="text-align: center;">
+              <a href="/ledger?shift_id={{ sh.shift_id }}" style="color:#337ab7; text-decoration:none; font-weight:500; white-space:nowrap;">
+                {{ sh.sale_count }} 笔流水
+              </a>
+            </td>
+            <td class="money" style="font-weight: 700; color:#333333;">${{ "%.2f"|format(sh.total_sales_amount) }}</td>
+            <td><span class="badge badge-{{ sh.status|lower }}">{{ sh.status }}</span></td>
+            <td>
+              <div style="display: flex; gap: 4px;">
+                {% if sh.status == 'Assigned' %}
+                <button class="btn btn-sm btn-outline" onclick="changeStatus({{ sh.shift_id }}, 'Active')">开档生效</button>
+                {% elif sh.status == 'Active' %}
+                <button class="btn btn-sm btn-outline" onclick="changeStatus({{ sh.shift_id }}, 'Closed')">收档交账</button>
+                {% elif sh.status == 'Closed' %}
+                <span style="font-size:0.75rem; color:#777777;">待展后核算锁定</span>
+                {% elif sh.status == 'Audited' %}
+                <span style="font-size:0.75rem; color:#5cb85c; font-weight:600;">已财务锁定</span>
+                {% endif %}
+
+                {% if sh.status != 'Audited' and sh.sale_count == 0 %}
+                <button class="btn btn-sm btn-danger" onclick="deleteShift({{ sh.shift_id }})">删除</button>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 分页控制器 -->
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; border-top: 1px solid #dddddd; background: #f9f9f9; font-size: 0.85rem;">
+      <span id="pageInfo" style="color: #555555;">显示第 1 - 20 条，共 140 班次</span>
+      <div style="display: flex; gap: 6px; align-items: center;">
+        <button class="btn btn-sm btn-outline" id="prevBtn" onclick="changePage(-1)">上一页</button>
+        <span id="pageIndicator" style="font-weight: 600; color: #333333; padding: 0 6px;">第 1 / 7 页</span>
+        <button class="btn btn-sm btn-outline" id="nextBtn" onclick="changePage(1)">下一页</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 调度排班派工模态弹窗 -->
+<div class="modal-overlay" id="dispatchShiftModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 style="font-size: 1.15rem; font-weight:700;">调度排班派工</h3>
+      <button class="modal-close" onclick="closeModal('dispatchShiftModal')">&times;</button>
+    </div>
+    <form id="dispatchShiftForm" onsubmit="submitDispatch(event)">
+      <div class="modal-body">
+        <div class="form-group">
+          <label>目标展会活动 *</label>
+          <select class="form-control" id="sh_event" required onchange="onEventSelect(this.value)">
+            <option value="">-- 请选择展会活动 --</option>
+            {% for ev in events %}
+            <option value="{{ ev.event_id }}" data-start="{{ ev.start_date }}" data-end="{{ ev.end_date }}">
+              {{ ev.name }} ({{ ev.start_date }} ~ {{ ev.end_date }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>指定物理展位 *</label>
+          <select class="form-control" id="sh_booth" required>
+            <option value="">-- 请先选择展会 --</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>指派销售顾问 *</label>
+          <select class="form-control" id="sh_rep" required>
+            {% for sp in salespersons %}
+            <option value="{{ sp.salesperson_id }}">{{ sp.first_name }} {{ sp.last_name }} (提成: {{ sp.commission_pct }}%)</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>排班日期 (必须在展会举办日期区间内) *</label>
+          <input type="date" class="form-control" id="sh_date" required>
+          <small id="dateHint" style="color:#777777; font-size:0.75rem;"></small>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>开始时间 *</label>
+            <input type="time" class="form-control" id="sh_start" required value="10:00">
+          </div>
+          <div class="form-group">
+            <label>结束时间 *</label>
+            <input type="time" class="form-control" id="sh_end" required value="15:00">
+          </div>
+        </div>
+
+        <div class="alert alert-info" style="font-size:0.78rem; padding:10px 14px;">
+          提交时系统将自动校验时空冲突拦截：若该销售顾问在目标时段已在其他展位有生效班次，将被系统刚性拦截保护。
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('dispatchShiftModal')">取消</button>
+        <button type="submit" class="btn btn-primary">确认派工</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 所有展位数据缓存
+const allBooths = {{ booths_json | safe }};
+
+// 分页与筛选逻辑
+let currentPage = 1;
+const pageSize = 20;
+let filteredRows = [];
+
+function initPagination() {
+  const tbody = document.getElementById('shiftsTbody');
+  filteredRows = Array.from(tbody.querySelectorAll('tr'));
+  renderPage();
+}
+
+function applyFilters() {
+  const evVal = document.getElementById('filterEvent').value.toLowerCase();
+  const repVal = document.getElementById('filterRep').value.toLowerCase();
+  const statusVal = document.getElementById('filterStatus').value.toLowerCase();
+
+  const tbody = document.getElementById('shiftsTbody');
+  const allRows = Array.from(tbody.querySelectorAll('tr'));
+
+  filteredRows = allRows.filter(row => {
+    const rowEv = (row.getAttribute('data-event') || '').toLowerCase();
+    const rowRep = (row.getAttribute('data-rep') || '').toLowerCase();
+    const rowStatus = (row.getAttribute('data-status') || '').toLowerCase();
+
+    const evMatch = !evVal || rowEv.includes(evVal);
+    const repMatch = !repVal || rowRep.includes(repVal);
+    const statusMatch = !statusVal || rowStatus === statusVal;
+
+    return evMatch && repMatch && statusMatch;
+  });
+
+  currentPage = 1;
+  renderPage();
+}
+
+function renderPage() {
+  const tbody = document.getElementById('shiftsTbody');
+  const allRows = Array.from(tbody.querySelectorAll('tr'));
+  allRows.forEach(r => r.style.display = 'none');
+
+  const total = filteredRows.length;
+  const totalPages = Math.ceil(total / pageSize) || 1;
+  if (currentPage > totalPages) currentPage = totalPages;
+  if (currentPage < 1) currentPage = 1;
+
+  const startIdx = (currentPage - 1) * pageSize;
+  const endIdx = Math.min(startIdx + pageSize, total);
+
+  for (let i = startIdx; i < endIdx; i++) {
+    filteredRows[i].style.display = '';
+  }
+
+  document.getElementById('pageInfo').innerText = total > 0 
+    ? `显示第 ${startIdx + 1} - ${endIdx} 条，共 ${total} 班次`
+    : '无符合条件的班次';
+  document.getElementById('pageIndicator').innerText = `第 ${currentPage} / ${totalPages} 页`;
+  document.getElementById('prevBtn').disabled = (currentPage <= 1);
+  document.getElementById('nextBtn').disabled = (currentPage >= totalPages);
+}
+
+function changePage(delta) {
+  currentPage += delta;
+  renderPage();
+}
+
+document.addEventListener('DOMContentLoaded', initPagination);
+
+function onEventSelect(eventId) {
+  const boothSelect = document.getElementById('sh_booth');
+  boothSelect.innerHTML = '<option value="">-- 请选择展位 --</option>';
+  
+  const evOption = document.querySelector(`#sh_event option[value="${eventId}"]`);
+  const dateInput = document.getElementById('sh_date');
+  const dateHint = document.getElementById('dateHint');
+
+  if (evOption && eventId) {
+    const start = evOption.getAttribute('data-start');
+    const end = evOption.getAttribute('data-end');
+    dateInput.min = start;
+    dateInput.max = end;
+    dateInput.value = start;
+    dateHint.innerText = `该展会举办区间: ${start} 至 ${end}`;
+
+    const filtered = allBooths.filter(b => b.event_id == eventId);
+    filtered.forEach(b => {
+      const opt = document.createElement('option');
+      opt.value = b.booth_id;
+      opt.innerText = `${b.location} (展位 #${b.booth_id})`;
+      boothSelect.appendChild(opt);
+    });
+  } else {
+    dateHint.innerText = '';
+  }
+}
+
+async function submitDispatch(e) {
+  e.preventDefault();
+  const body = {
+    salesperson_id: parseInt(document.getElementById('sh_rep').value),
+    booth_id: parseInt(document.getElementById('sh_booth').value),
+    shift_date: document.getElementById('sh_date').value,
+    start_time: document.getElementById('sh_start').value + ':00',
+    end_time: document.getElementById('sh_end').value + ':00',
+    status: 'Assigned'
+  };
+
+  try {
+    const res = await apiRequest('/api/shifts', 'POST', body);
+    alert(res.message);
+    location.reload();
+  } catch (err) {
+    alert('派工失败:\n' + err.message);
+  }
+}
+
+async function changeStatus(shiftId, targetStatus) {
+  try {
+    const res = await apiRequest(`/api/shifts/${shiftId}/status?status=${targetStatus}`, 'PATCH');
+    alert(res.message);
+    location.reload();
+  } catch (err) {
+    alert('状态变更失败: ' + err.message);
+  }
+}
+
+async function deleteShift(shiftId) {
+  if (!confirm(`确定要删除班次 #${shiftId} 吗？`)) return;
+  try {
+    const res = await apiRequest(`/api/shifts/${shiftId}`, 'DELETE');
+    alert(res.message);
+    location.reload();
+  } catch (err) {
+    alert('删除失败: ' + err.message);
+  }
+}
+</script>
+{% endblock %}

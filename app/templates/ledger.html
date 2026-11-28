@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}班次销售流水查验 - Foxcore Retail{% endblock %}
+{% block page_title %}销售顾问班次流水查验 (UC09){% endblock %}
+
+{% block header_actions %}
+  <a href="/pos" class="btn btn-primary">现场开单 POS</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 22px;">
+  <div class="card-body" style="padding: 16px 22px;">
+    <form method="get" action="/ledger" style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
+      <label style="font-weight: 600; font-size: 0.9rem;">选择要查验的工作班次 (Shift):</label>
+      <select name="shift_id" class="form-control" style="width: 100%; max-width: 100%; text-overflow: ellipsis;" onchange="this.form.submit()">
+        {% for sh in shifts %}
+        <option value="{{ sh.shift_id }}" {% if selected_shift_id == sh.shift_id %}selected{% endif %}>
+          [#{{ sh.shift_id }}] {{ sh.shift_date }} | {{ sh.event_name }} ({{ sh.booth_location }}) - {{ sh.salesperson_name }} [{{ sh.status }}]
+        </option>
+        {% endfor %}
+      </select>
+      <noscript><button type="submit" class="btn btn-outline">查询</button></noscript>
+    </form>
+  </div>
+</div>
+
+{% if ledger %}
+<!-- 班次业绩与预估提成汇总 (方案 D: 表格式汇总 + 内嵌进度条) -->
+<div class="card" style="margin-bottom: 24px;">
+  <div class="card-header">
+    <span class="card-title">班次业绩与预估提成汇总</span>
+    <span style="font-size:11.5px; color:#777777;">出勤顾问：<strong>{{ ledger.shift.salesperson_name }}</strong> (联系电话: {{ ledger.shift.salesperson_phone or '未登记' }})</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="data-table stat-table">
+        <thead>
+          <tr>
+            <th style="width:260px;">指标</th>
+            <th class="money" style="width:170px;">数值</th>
+            <th style="width:200px;">构成</th>
+            <th>说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="font-weight:600;">本班次销售总额 <span style="color:#777777; font-size:11px; font-weight:normal;">Sales Total</span></td>
+            <td class="money" style="font-weight:700; color:#333333;">${{ "%.2f"|format(ledger.summary.sales_total) }}</td>
+            <td><div class="progress-bar-container"><i class="bar-blue" style="width:100%;"></i></div></td>
+            <td><span style="color:#777777; font-size:12px;">累计成交 {{ ledger.summary.sale_count }} 笔 / {{ ledger.summary.total_qty }} 件商品</span></td>
+          </tr>
+          <tr>
+            <td style="font-weight:600;">核准提成比例 <span style="color:#777777; font-size:11px; font-weight:normal;">Commission Rate</span></td>
+            <td class="money" style="font-weight:700; color:#333333;">{{ ledger.summary.commission_pct }}%</td>
+            <td><div class="progress-bar-container"><i class="bar-amber" style="width:{{ ledger.summary.commission_pct * 5 }}%;"></i></div></td>
+            <td><span style="color:#777777; font-size:12px;">基准提成制 (统一规则不变式)</span></td>
+          </tr>
+          <tr>
+            <td style="font-weight:600;">本班次预估应得提成 <span style="color:#777777; font-size:11px; font-weight:normal;">Estimated Commission</span></td>
+            <td class="money" style="font-weight:700; color:#3c763d;">+${{ "%.2f"|format(ledger.summary.estimated_commission) }}</td>
+            <td><div class="progress-bar-container"><i class="bar-green" style="width:100%;"></i></div></td>
+            <td><span style="color:#3c763d; font-size:12px; font-weight:600;">明细透明公开 · 消除 12% 提成争议</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div style="padding: 8px 18px; background: #f9f9f9; border-top: 1px solid var(--border); font-size: 11.5px; color: #777777;">
+    核算口径：提成 = 个人销售总额 × 提成率 · 依据系统用例 UC09 规则核算
+  </div>
+</div>
+
+<!-- 班次详情信息栏 -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <span style="font-weight: 700; color:#333333;">
+        展会: {{ ledger.shift.event_name }} ({{ ledger.shift.event_type }})
+      </span>
+      &nbsp;|&nbsp;
+      <span>展位: <strong>{{ ledger.shift.booth_location }}</strong></span>
+      &nbsp;|&nbsp;
+      <span>履约日期: {{ ledger.shift.shift_date }} ({{ ledger.shift.start_time }} ~ {{ ledger.shift.end_time }})</span>
+    </div>
+    <span class="badge badge-{{ ledger.shift.status|lower }}">{{ ledger.shift.status }}</span>
+  </div>
+
+  <!-- 销售明细凭证清单 -->
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>流水号</th>
+            <th style="white-space: nowrap;">成交时间</th>
+            <th>商品品名</th>
+            <th style="text-align: center;">售出数量</th>
+            <th class="money">成交单价</th>
+            <th class="money">单笔小计</th>
+            <th class="money">最低限价保护</th>
+            <th class="money">单笔毛利贡献</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if ledger.records %}
+            {% for r in ledger.records %}
+            <tr>
+              <td><code>#{{ r.sale_id }}</code></td>
+              <td style="white-space: nowrap;">{{ (r.sale_time|string)[:19].replace('T', ' ') }}</td>
+              <td style="font-weight: 600;">{{ r.product_name }}</td>
+              <td style="text-align: center;">{{ r.quantity }} 件</td>
+              <td class="money">${{ "%.2f"|format(r.actual_selling_price) }}</td>
+              <td class="money" style="font-weight: 700; color:#333333;">${{ "%.2f"|format(r.subtotal) }}</td>
+              <td class="money" style="color:#555555;">${{ "%.2f"|format(r.min_selling_price) }}</td>
+              <td class="money" style="color:#3c763d; font-weight:600;">+${{ "%.2f"|format(r.gross_profit) }}</td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="8" style="text-align:center; padding:30px; color:#777777;">
+                当前班次暂未产生销售记录。
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="card">
+  <div class="card-body" style="text-align:center; padding: 40px; color:#777777;">
+    请在上方的下拉框中选择要查验的工作班次。
+  </div>
+</div>
+{% endif %}
+{% endblock %}

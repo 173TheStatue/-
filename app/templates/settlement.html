@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+
+{% block title %}展后核算与审计锁定 - Foxcore Retail{% endblock %}
+{% block page_title %}展后财务核算与对账{% endblock %}
+
+{% block header_actions %}
+  <a href="/events" class="btn btn-outline">展会活动主档</a>
+{% endblock %}
+
+{% block content %}
+<!-- 展会选择栏 -->
+<div class="card" style="margin-bottom: 22px;">
+  <div class="card-body" style="padding: 16px 22px;">
+    <form method="get" action="/settlement" style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
+      <label style="font-weight: 600; font-size: 0.9rem;">选择要核算对账的展会活动:</label>
+      <select name="event_id" class="form-control" style="width: 100%; max-width: 100%; text-overflow: ellipsis;" onchange="this.form.submit()">
+        {% for ev in events %}
+        <option value="{{ ev.event_id }}" {% if selected_event_id == ev.event_id %}selected{% endif %}>
+          {{ ev.name }} ({{ ev.event_type }} | {{ ev.start_date }}~{{ ev.end_date }}) [{{ ev.status }}]
+        </option>
+        {% endfor %}
+      </select>
+      <noscript><button type="submit" class="btn btn-outline">查看</button></noscript>
+    </form>
+  </div>
+</div>
+
+{% if detail %}
+<!-- 展会财务核算四大核心宏观指标 (方案 D: 表格式汇总 + 内嵌进度条) -->
+<div class="card" style="margin-bottom: 24px;">
+  <div class="card-header">
+    <span class="card-title">展会财务核算四大核心宏观指标</span>
+    <span style="font-size:11.5px; color:#777777;">展会活动：<strong>{{ detail.event.name }}</strong> ({{ detail.event.event_type }} | 展期: {{ detail.event.start_date }} ~ {{ detail.event.end_date }})</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="data-table stat-table">
+        <thead>
+          <tr>
+            <th style="width:260px;">指标</th>
+            <th class="money" style="width:170px;">数值</th>
+            <th style="width:200px;">构成</th>
+            <th>说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="font-weight:600;">展会总销售营业额 <span style="color:#777777; font-size:11px; font-weight:normal;">Revenue</span></td>
+            <td class="money" style="font-weight:700; color:#333333;">${{ "%.2f"|format(detail.summary.total_revenue) }}</td>
+            <td><div class="progress-bar-container"><i class="bar-blue" style="width:100%;"></i></div></td>
+            <td><span style="color:#777777; font-size:12px;">售出 {{ detail.summary.total_qty }} 件商品 · {{ detail.summary.booth_count }} 个展位</span></td>
+          </tr>
+          <tr>
+            <td style="font-weight:600;">批发采购总成本 <span style="color:#777777; font-size:11px; font-weight:normal;">COGS</span></td>
+            <td class="money" style="font-weight:700; color:#333333;">${{ "%.2f"|format(detail.summary.total_cost) }}</td>
+            <td><div class="progress-bar-container"><i class="bar-gray" style="width:{{ (detail.summary.total_cost / detail.summary.total_revenue * 100) if detail.summary.total_revenue > 0 else 0 }}%;"></i></div></td>
+            <td><span style="color:#777777; font-size:12px;">供应链真实出库采购总价</span></td>
+          </tr>
+          <tr>
+            <td style="font-weight:600;">全场综合毛利润 <span style="color:#777777; font-size:11px; font-weight:normal;">Gross Profit</span></td>
+            <td class="money" style="font-weight:700; color:#333333;">${{ "%.2f"|format(detail.summary.gross_profit) }}</td>
+            <td><div class="progress-bar-container"><i class="bar-green" style="width:{{ detail.summary.gross_margin_pct }}%;"></i></div></td>
+            <td><span style="color:#777777; font-size:12px;">综合毛利率: <strong>{{ detail.summary.gross_margin_pct }}%</strong></span></td>
+          </tr>
+          <tr>
+            <td style="font-weight:600;">应发顾问佣金总额 <span style="color:#777777; font-size:11px; font-weight:normal;">Commission Payable</span></td>
+            <td class="money" style="font-weight:700; color:#333333;">${{ "%.2f"|format(detail.metrics.total_commission_payable) }}</td>
+            <td><div class="progress-bar-container"><i class="bar-amber" style="width:{{ (detail.metrics.total_commission_payable / detail.summary.total_revenue * 100) if detail.summary.total_revenue > 0 else 0 }}%;"></i></div></td>
+            <td><span style="color:#777777; font-size:12px;">扣减佣金后净毛利: ${{ "%.2f"|format(detail.metrics.net_profit_after_commission) }}</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div style="padding: 8px 18px; background: #f9f9f9; border-top: 1px solid var(--border); font-size: 11.5px; color: #777777;">
+    核算口径：全场营业额与佣金按销售流水逐笔归集 · 结算确认后将执行 Audited 审计锁定
+  </div>
+</div>
+
+<!-- 销售顾问佣金结算清单 -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <span class="card-title">销售团队个人业绩与应发佣金结算清单</span>
+      <span style="font-size:0.8rem; color:#777777; margin-left:10px;">
+        提成 = 个人销售总额 × 提成率
+      </span>
+    </div>
+    <button class="btn btn-sm btn-outline" onclick="exportCommissionCSV()">导出对账单 (CSV)</button>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="data-table" id="commissionTable">
+        <thead>
+          <tr>
+            <th>顾问编号</th>
+            <th>销售顾问姓名</th>
+            <th style="text-align: center;">出勤班次数</th>
+            <th style="text-align: center;">售出件数</th>
+            <th class="money">个人销售总额</th>
+            <th class="money">毛利贡献</th>
+            <th style="text-align: center;">核准提成率</th>
+            <th class="money">应发提成</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if detail.commissions %}
+            {% for c in detail.commissions %}
+            <tr>
+              <td><code>#{{ c.salesperson_id }}</code></td>
+              <td style="font-weight: 600;">{{ c.salesperson_name }}</td>
+              <td style="text-align: center;">{{ c.shift_count }} 班次</td>
+              <td style="text-align: center;">{{ c.total_qty }} 件</td>
+              <td class="money" style="font-weight: 700; color:#333333;">${{ "%.2f"|format(c.sales_total) }}</td>
+              <td class="money" style="color:#3c763d; font-weight:600;">+${{ "%.2f"|format(c.gross_profit) }}</td>
+              <td style="text-align: center;"><span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fcd34d;">{{ "%.1f"|format(c.commission_rate * 100) }}%</span></td>
+              <td class="money" style="font-weight: 700; font-size:1rem; color:#333333;">
+                ${{ "%.2f"|format(c.commission) }}
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="8" style="text-align:center; padding:30px; color:#777777;">
+                暂无销售顾问在该展会下产生已录入的销售数据。
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 展会班次执行状态与对账审计锁定操作区 -->
+<div class="card" style="border: 2px solid {% if detail.event.status in ('Reconciled', 'Archived') %}#4cae4c{% else %}#2e6da4{% endif %};">
+  <div class="card-header" style="background:#f9f9f9;">
+    <div>
+      <span class="card-title">财务对账审计锁定控制器 (Enforcing Immutability)</span>
+      <p style="font-size:0.78rem; color:#777777; margin-top:4px;">
+        当前展会状态: <span class="badge badge-{{ detail.event.status|lower }}">{{ detail.event.status }}</span>
+      </p>
+    </div>
+    <div>
+      {% if detail.event.status in ('Reconciled', 'Archived') %}
+        <span class="badge" style="background:linear-gradient(180deg, #dff0d8 0%, #d6e9c6 100%); color:#3c763d; font-size:0.85rem; padding:6px 14px; border:1px solid #4cae4c;">
+          该展会已全盘审计锁定，流水禁止篡改
+        </span>
+      {% else %}
+        <button class="btn btn-success" onclick="lockEvent({{ detail.event.event_id }}, '{{ detail.event.name }}')">
+          确认现金对账无误，执行一键审计锁定
+        </button>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card-body">
+    <div style="font-size:0.85rem; color:#555555; line-height: 1.6;">
+      <p><strong>核算锁定机制说明：</strong></p>
+      <ul style="padding-left: 20px;">
+        <li>点击锁定后，系统将自动把该展会下全部工作班次状态变更为 <code>Audited</code>；</li>
+        <li>展会状态变更为 <code>Reconciled</code>，底层触发器将拒绝任何针对该展会的新增开单与金额篡改；</li>
+        <li>彻底达成业务愿景：核算耗时压缩至 15 分钟以内，消除佣金争议与管理内耗。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function lockEvent(eventId, eventName) {
+  if (!confirm(`确认要对展会 "${eventName}" 执行财务锁定吗？\n锁定后所有关联班次与销售记录将进入 Audited 状态并不可篡改！`)) return;
+
+  const operator = prompt("请输入对账核发责任人姓名:", "Mitchell Fox") || "Mitchell Fox";
+
+  try {
+    const res = await apiRequest(`/api/reconcile/events/${eventId}/lock`, 'POST', {
+      operator: operator
+    });
+    alert(res.message);
+    location.reload();
+  } catch (err) {
+    alert('审计锁定失败: ' + err.message);
+  }
+}
+
+function exportCommissionCSV() {
+  const table = document.getElementById("commissionTable");
+  let csv = [];
+  for (let i = 0; i < table.rows.length; i++) {
+    let row = [], cols = table.rows[i].querySelectorAll("td, th");
+    for (let j = 0; j < cols.length; j++) {
+      let text = cols[j].innerText.replace(/(\r\n|\n|\r)/gm, "").replace(/,/g, " ");
+      row.push(`"${text}"`);
+    }
+    csv.push(row.join(","));
+  }
+  const csvBlob = new Blob(["\ufeff" + csv.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(csvBlob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Foxcore_Commission_Settlement_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+</script>
+{% endblock %}

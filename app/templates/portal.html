@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Foxcore Retail - 统一身份门户导航</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=20261118_m1">
+  <script src="/static/js/main.js"></script>
+  <style>
+    body {
+      background: 
+        linear-gradient(135deg, rgba(15, 23, 42, 0.72) 0%, rgba(30, 41, 59, 0.65) 50%, rgba(15, 23, 42, 0.8) 100%),
+        url('/static/img/yosemite_bg.jpg') center / cover no-repeat fixed;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 20px;
+    }
+    .portal-container {
+      max-width: 980px;
+      width: 100%;
+    }
+    .portal-header {
+      text-align: center;
+      margin-bottom: 36px;
+      color: #ffffff;
+    }
+    .portal-header h1 {
+      font-size: 2.25rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 10px;
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    }
+    .portal-header p {
+      font-size: 1.05rem;
+      color: #dddddd;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    }
+    .portal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 30px;
+    }
+    .portal-card {
+      min-width: 0;
+      box-sizing: border-box;
+      background: rgba(255, 255, 255, 0.38);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      border-top: 1px solid rgba(255, 255, 255, 0.85);
+      padding: 34px 32px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+    }
+    .portal-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    .portal-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 3px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+    .portal-title {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #333333;
+      margin-bottom: 10px;
+      letter-spacing: -0.4px;
+    }
+    .portal-desc {
+      font-size: 0.9rem;
+      color: #555555;
+      line-height: 1.6;
+      margin-bottom: 22px;
+    }
+    .portal-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 4px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      text-align: center;
+      text-decoration: none;
+      display: block;
+      transition: all 0.18s ease;
+      cursor: pointer;
+    }
+    .portal-btn:active {
+      transform: translateY(1px);
+    }
+    .portal-btn-primary {
+      background: linear-gradient(180deg, #337ab7 0%, #2e6da4 100%);
+      color: #ffffff;
+      border: 1px solid #286090;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 4px rgba(0, 0, 0, 0.15);
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+    }
+    .portal-btn-primary:hover {
+      background: linear-gradient(180deg, #2e6da4 0%, #204d74 100%);
+      border-color: #204d74;
+    }
+    .portal-btn-success {
+      background: linear-gradient(180deg, #5cb85c 0%, #4cae4c 100%);
+      color: #ffffff;
+      border: 1px solid #4cae4c;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 4px rgba(0, 0, 0, 0.15);
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+    }
+    .portal-btn-success:hover {
+      background: linear-gradient(180deg, #4cae4c 0%, #398439 100%);
+      border-color: #398439;
+    }
+    .portal-btn-secondary {
+      background: linear-gradient(180deg, #ffffff 0%, #e6e6e6 100%);
+      color: #333333;
+      border: 1px solid #cccccc;
+      box-shadow: inset 0 1px 0 #ffffff, 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+    .portal-btn-secondary:hover {
+      background: linear-gradient(180deg, #e6e6e6 0%, #d4d4d4 100%);
+      border-color: #adadad;
+    }
+    .portal-feature-list {
+      list-style: none;
+      padding: 0;
+      margin-bottom: 24px;
+      min-width: 0;
+      width: 100%;
+    }
+    .portal-feature-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      min-width: 0;
+      width: 100%;
+      word-break: break-word;
+    }
+    .portal-feature-text {
+      flex: 1 1 0%;
+      min-width: 0 !important;
+      word-break: break-word !important;
+      overflow-wrap: break-word !important;
+    }
+    .portal-feature-bullet {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--primary);
+      flex-shrink: 0;
+      margin-top: 8px;
+      box-shadow: 0 0 4px rgba(51, 122, 183, 0.5);
+    }
+    .portal-feature-bullet-green {
+      background: var(--success);
+      box-shadow: 0 0 4px rgba(92, 184, 92, 0.5);
+    }
+    .demo-tips {
+      background: rgba(255, 255, 255, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      border-radius: 4px;
+      padding: 10px 14px;
+      font-size: 0.8rem;
+      color: #333333;
+      margin-top: 14px;
+      line-height: 1.6;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      word-break: break-word;
+    }
+    .demo-tips code {
+      background: #dddddd;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      color: #333333;
+      font-weight: 600;
+    }
+    .user-status-bar {
+      margin-bottom: 12px;
+      font-size: 0.85rem;
+      color: #398439;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .user-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: #5cb85c;
+      box-shadow: 0 0 6px rgba(22, 163, 74, 0.8);
+      display: inline-block;
+    }
+    @media (max-width: 768px) {
+      body {
+        display: block !important;
+        padding: 16px 12px !important;
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+      .portal-container {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 auto !important;
+      }
+      .portal-header {
+        margin-bottom: 18px;
+        text-align: center;
+      }
+      .portal-header h1 {
+        font-size: 1.45rem !important;
+        line-height: 1.3 !important;
+        letter-spacing: -0.3px;
+        word-break: break-word;
+      }
+      .portal-header p {
+        font-size: 0.85rem !important;
+        word-break: break-word;
+      }
+      .portal-grid {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 16px !important;
+        width: 100% !important;
+      }
+      .portal-card {
+        width: 100% !important;
+        padding: 18px 14px !important;
+        box-sizing: border-box !important;
+      }
+      .portal-title {
+        font-size: 1.25rem;
+      }
+      .portal-desc {
+        font-size: 0.85rem;
+        margin-bottom: 16px;
+      }
+      .portal-feature-item {
+        font-size: 0.82rem;
+      }
+    }
+
+    /* 移动端识别激活样式 (独立于媒体查询，确保触控设备100%就绪) */
+    body.is-mobile {
+      display: block !important;
+      padding: 16px 12px !important;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    body.is-mobile .portal-container {
+      width: 100% !important;
+      max-width: 100% !important;
+      margin: 0 auto !important;
+    }
+    body.is-mobile .portal-header h1 {
+      font-size: 1.45rem !important;
+      line-height: 1.3 !important;
+      letter-spacing: -0.3px;
+      word-break: break-word;
+    }
+    body.is-mobile .portal-header p {
+      font-size: 0.85rem !important;
+      word-break: break-word;
+    }
+    body.is-mobile .portal-grid {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 16px !important;
+      width: 100% !important;
+    }
+    body.is-mobile .portal-card {
+      width: 100% !important;
+      padding: 18px 14px !important;
+      box-sizing: border-box !important;
+    }
+    body.is-mobile .portal-title {
+      font-size: 1.25rem;
+    }
+    body.is-mobile .portal-desc {
+      font-size: 0.85rem;
+      margin-bottom: 16px;
+    }
+    body.is-mobile .portal-feature-item {
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="portal-container">
+    <!-- 移动端设备智能识别状态提示 -->
+    <div id="mobileDetectBanner" style="display:none; background: rgba(34, 34, 34, 0.75); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.2); padding: 7px 14px; border-radius: 4px; margin-bottom: 20px; text-align: center; color: #ffffff; font-size: 0.8rem; box-shadow: 0 2px 8px rgba(0,0,0,0.18);">
+      <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#5cb85c; margin-right:6px; box-shadow:0 0 6px #5cb85c;"></span>
+      移动触控优化模式已就绪
+    </div>
+
+    <div class="portal-header">
+      <h1>Foxcore Retail 双身份入口系统</h1>
+      <p>请选择您要访问的业务门户（管理人员控制台 或 客户选购商城）</p>
+    </div>
+
+    <div class="portal-grid">
+      <!-- 门户 1: 管理人员系统 -->
+      <div class="portal-card">
+        <div>
+          <span class="portal-badge" style="background: linear-gradient(180deg, #d9edf7 0%, #bce8f1 100%); color:#286090; border:1px solid #93c5fd;">后台运营与核算</span>
+          <h2 class="portal-title">管理人员系统</h2>
+          <p class="portal-desc">
+            面向联合创始人 Mitchell Fox、Liam Corrigan 与销售主管，提供全流程快闪零售运营管理、数据增删改查与财务核算。
+          </p>
+          <ul class="portal-feature-list">
+            <li class="portal-feature-item">
+              <span class="portal-feature-bullet"></span>
+              <span class="portal-feature-text"><strong class="portal-feature-title">主数据档案管理：</strong>场馆、展会、展位、商品档案与销售顾问</span>
+            </li>
+            <li class="portal-feature-item">
+              <span class="portal-feature-bullet"></span>
+              <span class="portal-feature-text"><strong class="portal-feature-title">展位排班派工：</strong>排班冲突自动校验拦截与展期窗口约束</span>
+            </li>
+            <li class="portal-feature-item">
+              <span class="portal-feature-bullet"></span>
+              <span class="portal-feature-text"><strong class="portal-feature-title">现场极速收银：</strong>事前底价红线刚性拦截与现场即时出单</span>
+            </li>
+            <li class="portal-feature-item">
+              <span class="portal-feature-bullet"></span>
+              <span class="portal-feature-text"><strong class="portal-feature-title">展后财务核算：</strong>15分钟一键聚合对账与销售顾问佣金核发</span>
+            </li>
+            <li class="portal-feature-item">
+              <span class="portal-feature-bullet"></span>
+              <span class="portal-feature-text"><strong class="portal-feature-title">场景交叉分析：</strong>7大展会场景 × 商品品类全景交叉 BI 分析</span>
+            </li>
+          </ul>
+        </div>
+        <div>
+          {% if admin_user %}
+            <div class="user-status-bar">
+              <span class="user-status-dot"></span> 已登录: {{ admin_user.full_name }} ({{ admin_user.role }})
+            </div>
+            <a href="/" class="portal-btn portal-btn-primary">进入管理控制台</a>
+          {% else %}
+            <a href="/admin/login" class="portal-btn portal-btn-primary">管理人员登录</a>
+          {% endif %}
+          <div class="demo-tips">
+            <strong>演示管理账号：</strong><br>
+            • 运营主管: <code>admin</code> / <code>admin123</code><br>
+            • 商务合伙人: <code>liam</code> / <code>liam123</code>
+          </div>
+        </div>
+      </div>
+
+      <!-- 门户 2: 客户选购商城 -->
+      <div class="portal-card">
+        <div>
+          <span class="portal-badge" style="background: linear-gradient(180deg, #dff0d8 0%, #d6e9c6 100%); color:#449d44; border:1px solid #86efac;">消费者专属门户</span>
+          <h2 class="portal-title">客户选购与导览商城</h2>
+          <p class="portal-desc">
+            面向展会观众与普通消费者，提供安省巡回快闪展会导览、创意商品选购、现场扫码自提与个人电子订单凭证。
+          </p>
+          <ul class="portal-feature-list">
+            <li class="portal-feature-item">
+              <span class="portal-feature-bullet portal-feature-bullet-green"></span>
+              <span class="portal-feature-text"><strong class="portal-feature-title">巡回展会与展位导览：</strong>查询展会举办时间、承办公园场馆与停车指引</span>
+            </li>
+            <li class="portal-feature-item">
+              <span class="portal-feature-bullet portal-feature-bullet-green"></span>
+              <span class="portal-feature-text"><strong class="portal-feature-title">创意商品目录浏览：</strong>现场热销爆款周边文创与展位精选好物</span>
+            </li>
+            <li class="portal-feature-item">
+              <span class="portal-feature-bullet portal-feature-bullet-green"></span>
+              <span class="portal-feature-text"><strong class="portal-feature-title">零售参考指导价：</strong>公开透明展示现场售价，安全屏蔽后台批发成本</span>
+            </li>
+            <li class="portal-feature-item">
+              <span class="portal-feature-bullet portal-feature-bullet-green"></span>
+              <span class="portal-feature-text"><strong class="portal-feature-title">购物车与预约选购：</strong>选定心仪展会与具体展位点位快速下单</span>
+            </li>
+            <li class="portal-feature-item">
+              <span class="portal-feature-bullet portal-feature-bullet-green"></span>
+              <span class="portal-feature-text"><strong class="portal-feature-title">我的订单与电子小票：</strong>永久追溯个人购买流水与现场提货核销码</span>
+            </li>
+          </ul>
+        </div>
+        <div>
+          {% if customer_user %}
+            <div class="user-status-bar">
+              <span class="user-status-dot"></span> 已登录: {{ customer_user.full_name }} ({{ customer_user.username }})
+            </div>
+            <a href="/customer" class="portal-btn portal-btn-success">进入客户商城</a>
+          {% else %}
+            <div style="display:flex; gap:12px;">
+              <a href="/customer/login" class="portal-btn portal-btn-success" style="flex:1;">客户登录</a>
+              <a href="/customer/register" class="portal-btn portal-btn-secondary" style="flex:1;">注册账号</a>
+            </div>
+          {% endif %}
+          <div class="demo-tips">
+            <strong>演示客户账号：</strong><br>
+            • Alice: <code>alice</code> / <code>alice123</code><br>
+            • Bob: <code>bob</code> / <code>bob123</code><br>
+            • David: <code>customer1</code> / <code>123456</code>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
